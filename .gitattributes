@@ -1,0 +1,9 @@
+# Shell scripts and container config must keep LF, or they break in Linux containers
+# when the repository is checked out on Windows.
+mvnw text eol=lf
+*.sh text eol=lf
+*.conf text eol=lf
+Dockerfile text eol=lf
+*.cmd text eol=crlf
+# Flyway checksums and git diffs stay the same on every OS.
+*.sql text eol=lf

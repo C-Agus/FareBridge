@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: farebridge-api
+  datasource:
+    # The defaults match docker-compose.yml, for running the API outside Docker.
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/farebridge}
+    username: ${DB_USER:farebridge}
+    password: ${DB_PASSWORD:farebridge}
+    hikari:
+      # Must stay below the client's 5 s timeout, so a lost database is reported as DOWN.
+      connection-timeout: 3000
+
+# Spring Boot's built-in health endpoint, served at /api/health. It checks the database too.
+# Only "health" is exposed, and only its status, so it reveals nothing about the internals.
+management:
+  endpoints:
+    web:
+      base-path: /api
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

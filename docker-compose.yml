@@ -1,0 +1,41 @@
+name: farebridge
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: farebridge
+      POSTGRES_USER: farebridge
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-farebridge}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP on purpose: while the image initialises a new volume it runs a temporary
+      # server that only listens on the Unix socket, and that one must not count as ready.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "farebridge", "-d", "farebridge"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build: ./api
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/farebridge
+      DB_USER: farebridge
+      DB_PASSWORD: ${DB_PASSWORD:-farebridge}
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # No depends_on: the client has to load, and say so, when the API is down (FND-01).
+  web:
+    build: ./client
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:80"
+
+volumes:
+  db-data:
