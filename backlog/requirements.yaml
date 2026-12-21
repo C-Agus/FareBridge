@@ -1,0 +1,1130 @@
+# Product backlog — elicitation pass 1
+#
+# Single source of truth for the backlog. docs/backlog.md, docs/dependencies.md
+# and backlog/backlog.csv are generated from this file by tools/build_backlog.py.
+# Edit here, then run:  python tools/build_backlog.py
+
+meta:
+  project: FareBridge
+  pass: 1
+  date: 2026-10-09
+  product_owner: Agustin Camus
+
+# Thin slices: each one is a demoable, end-to-end increment (React UI -> Spring Boot API -> Postgres).
+# A requirement may only depend on requirements in its own slice or an earlier one.
+slices:
+  - id: S0
+    name: Walking skeleton
+    goal: The three tiers run together locally and every change is tested automatically.
+    depends_on: []
+  - id: S1
+    name: Find a trip
+    goal: A guest searches a seeded small-town network and sees single-operator itineraries with fares.
+    depends_on: [S0]
+  - id: S2
+    name: Book and pay for a single-operator trip
+    goal: A signed-in rider books one leg, pays once (mock), gets a ticket, and the ledger records the operator's share and the platform fee.
+    depends_on: [S1]
+  - id: S3
+    name: Multi-operator trip with revenue split
+    goal: A rider books a trip that transfers between operators in one payment, and the fare is split per operator in the ledger. Completes the MVP.
+    depends_on: [S2]
+  - id: S4
+    name: Operator self-service
+    goal: Operator staff sign in, maintain their own routes, schedules and fares, and see their earnings.
+    depends_on: [S3]
+  - id: S5
+    name: Settlement and administration
+    goal: Admins run settlements, handle cancellations and refunds, and audit the money flow end to end.
+    depends_on: [S4]
+  - id: BL
+    name: Unscheduled backlog
+    goal: Elicited but not scheduled for this term; revisit at sprint planning.
+    depends_on: [S5]
+
+epics:
+  FND: Foundation
+  ACC: Accounts and roles
+  NET: Operator and network data
+  PLN: Trip planning
+  BKG: Booking and payment
+  SET: Revenue split and settlement
+  OPS: Operator portal
+  ADM: Platform administration
+  NFR: Cross-cutting quality requirements
+
+requirements:
+
+  # ---------------------------------------------------------------- Foundation
+  - id: FND-01
+    title: Three-tier application runs locally with one command
+    type: Constraint
+    category: Technical
+    epic: FND
+    slice: S0
+    priority: Must
+    actor: Developer
+    source: Product owner
+    layers: [UI, API, DB]
+    size: M
+    statement: >
+      The system shall consist of a React (TypeScript) web client, a Java Spring Boot REST API
+      and a PostgreSQL database that start together locally with a single command.
+    depends_on: []
+    acceptance:
+      - Given Docker is installed on Windows, macOS or Linux, when the developer runs the documented start command, then the database, API and web client all start without manual steps.
+      - Given all three are running, when the web client home page loads, then it shows the API health status reported by the API.
+      - Given the API is stopped, when the web client loads, then it shows that the API is unavailable instead of a blank page.
+
+  - id: FND-02
+    title: Versioned database migrations
+    type: Constraint
+    category: Technical
+    epic: FND
+    slice: S0
+    priority: Must
+    actor: Developer
+    source: Product owner
+    layers: [API, DB]
+    size: S
+    statement: >
+      Database schema changes shall be stored as version-controlled migration scripts that the API
+      applies automatically on startup.
+    depends_on: [FND-01]
+    acceptance:
+      - Given an empty database, when the API starts, then every migration is applied in order and the schema version equals the latest migration.
+      - Given an up-to-date database, when the API restarts, then no migration is re-applied and startup succeeds.
+
+  - id: FND-03
+    title: Automated checks on every pull request
+    type: Constraint
+    category: Technical
+    epic: FND
+    slice: S0
+    priority: Must
+    actor: Developer
+    source: Product owner
+    layers: [UI, API]
+    size: S
+    statement: >
+      Every pull request shall automatically build the client and API and run all automated tests;
+      a pull request with a failing check shall not be mergeable into the main branch.
+    depends_on: [FND-01]
+    acceptance:
+      - Given a pull request is opened, when it is pushed, then the client build, API build and both test suites run automatically.
+      - Given any check fails, when someone tries to merge, then the merge is blocked.
+
+  - id: FND-04
+    title: Human-reviewed, AI-assisted change process
+    type: Constraint
+    category: Process
+    epic: FND
+    slice: S0
+    priority: Must
+    actor: Product owner
+    source: Course (CEN4020)
+    layers: [Process]
+    size: S
+    statement: >
+      Every change shall reach the main branch through a pull request reviewed and approved by the
+      product owner; pull requests produced with an LLM shall be labelled as such, and the prompts and
+      design decisions behind them shall be recorded in the repository.
+    depends_on: [FND-03]
+    acceptance:
+      - Given the main branch, when anyone pushes to it directly, then the push is rejected by branch protection.
+      - Given an AI-generated pull request, when it is opened, then it carries an "ai-generated" label and links to its prompt or decision record.
+
+  # ------------------------------------------------------ Operator & network data
+  - id: NET-01
+    title: Store transit operators
+    type: Functional
+    epic: NET
+    slice: S1
+    priority: Must
+    actor: System
+    source: Operator
+    layers: [API, DB]
+    size: S
+    statement: >
+      The system shall store each transit operator with a name, transport mode(s), contact email and
+      status (active or suspended).
+    depends_on: [FND-02]
+    acceptance:
+      - Given an operator record without a name or mode, when it is saved, then it is rejected with a validation error.
+      - Given a new operator, when it is saved, then its status defaults to active.
+
+  - id: NET-02
+    title: Store stops, including stops shared between operators
+    type: Functional
+    epic: NET
+    slice: S1
+    priority: Must
+    actor: System
+    source: Rider
+    layers: [API, DB]
+    size: S
+    statement: >
+      The system shall store stops with a name and coordinates; a single stop may be served by more
+      than one operator so that it can act as a transfer point.
+    depends_on: [FND-02]
+    acceptance:
+      - Given a stop served by two operators' routes, when either route is queried, then both reference the same stop record.
+      - Given coordinates outside valid latitude/longitude ranges, when a stop is saved, then it is rejected.
+
+  - id: NET-03
+    title: Store operator routes
+    type: Functional
+    epic: NET
+    slice: S1
+    priority: Must
+    actor: System
+    source: Operator
+    layers: [API, DB]
+    size: S
+    statement: >
+      The system shall store each route as belonging to exactly one operator and as an ordered list
+      of at least two stops.
+    depends_on: [NET-01, NET-02]
+    acceptance:
+      - Given a route with fewer than two stops, when it is saved, then it is rejected.
+      - Given a route, when it is read, then its stops are returned in travel order.
+
+  - id: NET-04
+    title: Store scheduled trips
+    type: Functional
+    epic: NET
+    slice: S1
+    priority: Must
+    actor: System
+    source: Operator
+    layers: [API, DB]
+    size: M
+    statement: >
+      The system shall store scheduled trips for each route, with a departure time at every stop and
+      the days of the week the trip runs.
+    depends_on: [NET-03]
+    acceptance:
+      - Given a scheduled trip whose stop times are not strictly increasing along the route, when it is saved, then it is rejected.
+      - Given a trip that runs Monday to Friday, when trips for a Saturday are requested, then it is not returned.
+
+  - id: NET-05
+    title: Store operator fares
+    type: Functional
+    epic: NET
+    slice: S1
+    priority: Must
+    actor: System
+    source: Operator
+    layers: [API, DB]
+    size: S
+    statement: >
+      The system shall store a flat fare per leg for each operator, with the date from which it takes
+      effect, so that the fare in force on any date can be looked up.
+    depends_on: [NET-01, NFR-03]
+    acceptance:
+      - Given an operator with fares of $1.50 from 1 Sep and $1.75 from 1 Nov, when the fare for 15 Oct is requested, then $1.50 is returned.
+      - Given a negative fare, when it is saved, then it is rejected.
+
+  - id: NET-06
+    title: Seeded small-town demo network
+    type: Functional
+    epic: NET
+    slice: S1
+    priority: Must
+    actor: Developer
+    source: Product owner
+    layers: [DB]
+    size: M
+    statement: >
+      A fresh database shall be loadable with a demo network for one small town: three operators of
+      different modes, shared transfer stops, routes, a weekday and weekend schedule, and fares.
+    depends_on: [NET-03, NET-04, NET-05]
+    acceptance:
+      - Given an empty database, when the seed is loaded, then three operators exist and at least two stops are served by more than one operator.
+      - Given the seeded data, when a trip between the two demo endpoints is searched, then at least one itinerary requiring a transfer between operators exists.
+
+  # ----------------------------------------------------------------- Trip planning
+  - id: PLN-01
+    title: Enter a trip search
+    type: Functional
+    epic: PLN
+    slice: S1
+    priority: Must
+    actor: Rider
+    source: Rider
+    layers: [UI, API]
+    size: S
+    statement: >
+      As a rider, I want to enter an origin, a destination and either "leave now" or a departure time,
+      so that I can find trips that suit me.
+    depends_on: [FND-01, NET-02]
+    acceptance:
+      - Given the search form, when origin and destination are the same stop, then the search is not submitted and an inline message explains why.
+      - Given the search form, when origin or destination is empty, then the field is marked as required.
+      - Given a valid search, when it is submitted, then the request contains both stop IDs and the chosen departure time.
+
+  - id: PLN-02
+    title: Find stops by name
+    type: Functional
+    epic: PLN
+    slice: S1
+    priority: Should
+    actor: Rider
+    source: Rider
+    layers: [UI, API, DB]
+    size: S
+    statement: >
+      As a rider, I want stop suggestions as I type a stop name, so that I don't have to know exact
+      stop names.
+    depends_on: [NET-02, PLN-01]
+    acceptance:
+      - Given seeded stops, when the rider types at least two characters, then up to ten matching stops are suggested, case-insensitively.
+      - Given no stop matches, when the rider types, then "No matching stops" is shown.
+
+  - id: PLN-03
+    title: Return single-operator itineraries
+    type: Functional
+    epic: PLN
+    slice: S1
+    priority: Must
+    actor: Rider
+    source: Rider
+    layers: [UI, API, DB]
+    size: L
+    statement: >
+      As a rider, I want to see direct trips on a single operator between my two stops, with departure
+      and arrival times, operator, mode and fare, so that I can choose one.
+    depends_on: [PLN-01, NET-04, NET-05]
+    acceptance:
+      - Given a direct scheduled trip departing within three hours of the requested time, when the rider searches, then it is listed with departure time, arrival time, operator, mode and fare.
+      - Given several itineraries, when results are shown, then they are sorted by earliest arrival.
+      - Given an operator whose status is suspended, when the rider searches, then that operator's trips are not returned.
+
+  - id: PLN-04
+    title: Return itineraries that transfer between operators
+    type: Functional
+    epic: PLN
+    slice: S3
+    priority: Must
+    actor: Rider
+    source: Rider
+    layers: [UI, API]
+    size: L
+    statement: >
+      As a rider, I want itineraries that combine up to two transfers across different operators at
+      shared stops, so that I can reach places no single operator serves.
+    depends_on: [PLN-03, NET-06]
+    acceptance:
+      - Given the seeded network, when the rider searches between the two demo endpoints, then an itinerary with one transfer between two operators is returned.
+      - Given a connection where the next leg leaves less than the minimum transfer time (default 3 minutes) after arrival, when itineraries are built, then that connection is not offered.
+      - Given itineraries needing three or more transfers, when the rider searches, then they are not returned.
+      - Given a multi-leg itinerary, when it is displayed, then each leg shows its operator, mode, times and fare, in order.
+
+  - id: PLN-05
+    title: Calculate itinerary fare
+    type: Functional
+    epic: PLN
+    slice: S1
+    priority: Must
+    actor: System
+    source: Rider
+    layers: [API]
+    size: S
+    statement: >
+      The system shall calculate an itinerary's total fare as the sum of each leg's fare, using each
+      operator's fare in force on the travel date.
+    depends_on: [NET-05, PLN-03]
+    acceptance:
+      - Given legs on Operator A ($2.00) and Operator B ($1.50), when the itinerary fare is calculated, then the total is $3.50.
+      - Given a fare change that takes effect tomorrow, when a trip for today is priced, then today's fare is used.
+
+  - id: PLN-06
+    title: Explain empty results
+    type: Functional
+    epic: PLN
+    slice: S1
+    priority: Should
+    actor: Rider
+    source: Rider
+    layers: [UI, API]
+    size: S
+    statement: >
+      As a rider, I want to be told clearly when no trip is available, so that I am not left wondering
+      whether the search worked.
+    depends_on: [PLN-03]
+    acceptance:
+      - Given no itinerary departs within the three-hour search window, when the rider searches, then a message says no trips were found and offers to search a later time.
+
+  - id: PLN-07
+    title: Show the itinerary on a map
+    type: Functional
+    epic: PLN
+    slice: BL
+    priority: Could
+    actor: Rider
+    source: Rider
+    layers: [UI]
+    size: M
+    statement: >
+      As a rider, I want to see my itinerary drawn on a map, so that I understand where I will
+      transfer.
+    depends_on: [PLN-04]
+    acceptance:
+      - Given a selected itinerary, when it is opened, then each leg's stops are plotted on a map and colour-coded by operator, with the operator named in a legend.
+
+  - id: PLN-08
+    title: Walking legs between nearby stops
+    type: Functional
+    epic: PLN
+    slice: BL
+    priority: Won't
+    actor: Rider
+    source: Rider
+    layers: [API]
+    size: L
+    statement: >
+      As a rider, I want itineraries to include short walks between nearby stops that are not shared,
+      so that I get more transfer options.
+    depends_on: [PLN-04]
+    acceptance:
+      - Deferred this term to control scope; transfers happen only at shared stops.
+    notes: Recorded deliberately as Won't (this term) to keep scope bounded.
+
+  # ------------------------------------------------------------- Accounts & roles
+  - id: ACC-01
+    title: Rider registration
+    type: Functional
+    epic: ACC
+    slice: S2
+    priority: Must
+    actor: Rider
+    source: Rider
+    layers: [UI, API, DB]
+    size: S
+    statement: >
+      As a rider, I want to create an account with my name, email and password, so that I can book
+      and keep track of trips.
+    depends_on: [FND-02, NFR-01]
+    acceptance:
+      - Given an email that is already registered, when someone registers with it, then registration is refused without revealing account details.
+      - Given a password shorter than 12 characters, when the form is submitted, then it is rejected with the rule shown.
+      - Given valid details, when the form is submitted, then the account is created with the rider role and the rider is signed in.
+
+  - id: ACC-02
+    title: Sign in and sign out
+    type: Functional
+    epic: ACC
+    slice: S2
+    priority: Must
+    actor: Rider, Operator staff, Platform admin
+    source: Rider
+    layers: [UI, API]
+    size: S
+    statement: >
+      As a registered user, I want to sign in and sign out, so that only I can act on my account.
+    depends_on: [ACC-01]
+    acceptance:
+      - Given correct credentials, when the user signs in, then an authenticated session is established and the user's role is known to the client.
+      - Given wrong credentials, when the user signs in, then a generic "email or password is incorrect" message is shown.
+      - Given a signed-in user, when they sign out, then later API calls with the old session are rejected.
+
+  - id: ACC-03
+    title: Role-based access control
+    type: Functional
+    epic: ACC
+    slice: S2
+    priority: Must
+    actor: System
+    source: Product owner
+    layers: [API]
+    size: M
+    statement: >
+      The system shall support three roles — rider, operator staff and platform admin — and reject any
+      API request for an action outside the caller's role.
+    depends_on: [ACC-02]
+    acceptance:
+      - Given a rider session, when it calls an operator or admin endpoint, then the API responds 403 Forbidden.
+      - Given no session, when a protected endpoint is called, then the API responds 401 Unauthorized.
+
+  - id: ACC-04
+    title: Operator staff see only their own operator's data
+    type: Functional
+    epic: ACC
+    slice: S4
+    priority: Must
+    actor: Operator staff
+    source: Operator
+    layers: [API, DB]
+    size: M
+    statement: >
+      The system shall link each operator staff account to exactly one operator and restrict that
+      account to reading and changing only that operator's data.
+    depends_on: [ACC-03, ADM-01]
+    acceptance:
+      - Given staff of Operator B, when they request Operator A's routes, fares or ledger entries, then the API responds 403 and returns no data.
+      - Given an attempt to create a staff account without an operator, when it is saved, then it is rejected.
+
+  - id: ACC-05
+    title: Password reset
+    type: Functional
+    epic: ACC
+    slice: BL
+    priority: Could
+    actor: Rider
+    source: Rider
+    layers: [UI, API]
+    size: M
+    statement: >
+      As a rider who forgot my password, I want to reset it through a link sent to my email, so that I
+      can regain access.
+    depends_on: [ACC-02]
+    acceptance:
+      - Given a reset request, when the link is used within 30 minutes, then the rider can set a new password; after that the link no longer works.
+      - Given an unregistered email, when a reset is requested, then the same confirmation message is shown as for a registered email.
+
+  # ------------------------------------------------------------- Booking & payment
+  - id: BKG-01
+    title: Review an itinerary before paying
+    type: Functional
+    epic: BKG
+    slice: S2
+    priority: Must
+    actor: Rider
+    source: Rider
+    layers: [UI, API]
+    size: M
+    statement: >
+      As a signed-in rider, I want a checkout screen listing each leg, its fare, the total, and how the
+      total is shared between operators and the platform fee, so that I know exactly what I pay and to whom.
+    depends_on: [PLN-05, ACC-02, SET-01]
+    acceptance:
+      - Given a guest selects an itinerary, when they choose to book, then they are asked to sign in and returned to the same itinerary afterwards.
+      - Given a selected itinerary, when checkout opens, then every leg, its fare, the total and the per-operator and platform-fee breakdown are shown, and the breakdown sums to the total.
+
+  - id: BKG-02
+    title: Pay once with the mock payment provider
+    type: Functional
+    epic: BKG
+    slice: S2
+    priority: Must
+    actor: Rider
+    source: Rider
+    layers: [UI, API, DB]
+    size: M
+    statement: >
+      As a rider, I want to pay for the whole itinerary in one payment, so that I don't pay each
+      operator separately.
+    depends_on: [BKG-01, BKG-03]
+    acceptance:
+      - Given the mock provider approves the charge, when the rider pays, then exactly one payment for the total is recorded and the booking becomes CONFIRMED.
+      - Given the mock provider declines the charge, when the rider pays, then no booking is confirmed, no ledger entries are written, and the rider sees a decline message with the option to retry.
+
+  - id: BKG-03
+    title: Record bookings with a fare snapshot
+    type: Functional
+    epic: BKG
+    slice: S2
+    priority: Must
+    actor: System
+    source: Operator
+    layers: [API, DB]
+    size: M
+    statement: >
+      The system shall store each booking with one booking leg per itinerary leg, recording the
+      operator, scheduled trip, stops, times and the fare charged at the moment of booking.
+    depends_on: [NET-04, NET-05, ACC-01]
+    acceptance:
+      - Given a confirmed booking, when the operator later changes its fare, then the booking's stored leg fares and total are unchanged.
+      - Given a two-leg itinerary, when it is booked, then the booking has two legs in travel order.
+
+  - id: BKG-04
+    title: Never charge twice for the same checkout
+    type: Functional
+    epic: BKG
+    slice: S2
+    priority: Must
+    actor: System
+    source: Rider
+    layers: [UI, API, DB]
+    size: M
+    statement: >
+      The system shall treat repeated submissions of the same checkout (double clicks, retries after a
+      timeout) as one request, so that the rider is charged and booked only once.
+    depends_on: [BKG-02]
+    acceptance:
+      - Given the same checkout is submitted twice within seconds, when both requests are processed, then one payment and one booking exist and both responses return the same booking reference.
+
+  - id: BKG-05
+    title: Show a ticket after booking
+    type: Functional
+    epic: BKG
+    slice: S2
+    priority: Must
+    actor: Rider
+    source: Rider
+    layers: [UI, API]
+    size: S
+    statement: >
+      As a rider, I want a ticket showing my booking reference and every leg after paying, so that I can
+      show it when I board any operator's vehicle.
+    depends_on: [BKG-02]
+    acceptance:
+      - Given a confirmed booking, when payment completes, then the ticket shows the booking reference, each leg's operator, stops and times, and the total paid.
+
+  - id: BKG-06
+    title: View my trips
+    type: Functional
+    epic: BKG
+    slice: S2
+    priority: Should
+    actor: Rider
+    source: Rider
+    layers: [UI, API]
+    size: S
+    statement: >
+      As a rider, I want to see my upcoming and past bookings, so that I can find a ticket again.
+    depends_on: [BKG-03, ACC-03]
+    acceptance:
+      - Given a rider with bookings, when they open My trips, then upcoming bookings are listed first by departure, then past ones.
+      - Given two riders, when one opens My trips, then none of the other rider's bookings appear.
+
+  - id: BKG-07
+    title: Book a multi-operator itinerary in one checkout
+    type: Functional
+    epic: BKG
+    slice: S3
+    priority: Must
+    actor: Rider
+    source: Rider
+    layers: [UI, API, DB]
+    size: M
+    statement: >
+      As a rider, I want to book an itinerary whose legs belong to different operators in a single
+      checkout and payment, so that a transfer feels like one trip.
+    depends_on: [BKG-02, PLN-04]
+    acceptance:
+      - Given an itinerary on Operator A then Operator B, when the rider pays, then one payment and one booking with two legs are created, and the ticket covers both legs.
+
+  - id: BKG-08
+    title: Cancel a booking and get a refund
+    type: Functional
+    epic: BKG
+    slice: S5
+    priority: Should
+    actor: Rider
+    source: Rider
+    layers: [UI, API, DB]
+    size: M
+    statement: >
+      As a rider, I want to cancel a booking before its first leg departs and be refunded in full, so
+      that I don't pay for a trip I won't take.
+    depends_on: [BKG-06, SET-05]
+    acceptance:
+      - Given a booking whose first leg has not departed, when the rider cancels, then the booking becomes CANCELLED and a full refund is issued through the mock provider.
+      - Given a booking whose first leg has departed, when the rider tries to cancel, then cancellation is refused with the reason shown.
+
+  # ------------------------------------------------- Revenue split & settlement
+  - id: SET-01
+    title: Configurable platform commission
+    type: Functional
+    epic: SET
+    slice: S2
+    priority: Must
+    actor: System
+    source: Product owner
+    layers: [API, DB]
+    size: S
+    statement: >
+      The system shall store the platform commission rate with the date it takes effect (initial rate
+      10%), and use the rate in force at the moment of booking.
+    depends_on: [FND-02]
+    acceptance:
+      - Given a rate of 10% until 31 Oct and 8% from 1 Nov, when a booking is made on 15 Oct, then 10% is applied.
+
+  - id: SET-02
+    title: Write ledger entries when a booking is confirmed
+    type: Functional
+    epic: SET
+    slice: S2
+    priority: Must
+    actor: System
+    source: Operator
+    layers: [API, DB]
+    size: L
+    statement: >
+      When a booking is confirmed, the system shall write ledger entries recording, for each leg, the
+      operator's share (leg fare minus commission) and, for the booking, the platform's commission.
+    depends_on: [BKG-02, BKG-03, SET-01]
+    acceptance:
+      - Given a confirmed one-leg booking of $1.50 at 10%, when entries are written, then Operator B is credited $1.35 and the platform $0.15.
+      - Given any confirmed booking, when its entries are summed, then the total equals exactly the amount charged.
+      - Given a declined payment, when checkout ends, then no ledger entries exist for that attempt.
+
+  - id: SET-03
+    title: Split a multi-operator fare between operators
+    type: Functional
+    epic: SET
+    slice: S3
+    priority: Must
+    actor: System
+    source: Operator
+    layers: [API, DB]
+    size: M
+    statement: >
+      For a booking with legs on different operators, the system shall credit each operator only for
+      its own legs and record which other operators shared the booking.
+    depends_on: [SET-02, SET-04, BKG-07]
+    acceptance:
+      - Given a $3.50 booking with a $2.00 leg on Operator A and a $1.50 leg on Operator B at 10%, when entries are written, then Operator A is credited $1.80, Operator B $1.35 and the platform $0.35.
+      - Given that booking, when Operator B's entry is read, then it lists Operator A as sharing the booking.
+
+  - id: SET-04
+    title: Exact rounding rule for money
+    type: Functional
+    epic: SET
+    slice: S3
+    priority: Must
+    actor: System
+    source: Operator
+    layers: [API]
+    size: S
+    statement: >
+      The system shall compute commission per leg in whole cents, rounding half up, and credit the
+      platform with the sum of the per-leg commissions, so that no cent is ever created or lost.
+    depends_on: [SET-02, NFR-03]
+    acceptance:
+      - Given a $1.25 leg at 10%, when commission is computed, then it is $0.13 and the operator is credited $1.12.
+      - Given 1,000 generated bookings with random fares and leg counts, when entries are written, then every booking's entries sum exactly to its charge.
+
+  - id: SET-05
+    title: Reverse ledger entries on refund
+    type: Functional
+    epic: SET
+    slice: S5
+    priority: Should
+    actor: System
+    source: Operator
+    layers: [API, DB]
+    size: M
+    statement: >
+      When a booking is refunded, the system shall write new reversing ledger entries of equal and
+      opposite amount for every original entry, leaving the originals unchanged.
+    depends_on: [SET-03, NFR-05]
+    acceptance:
+      - Given a refunded $3.50 booking, when its entries are summed, then the net total for each operator and the platform is $0.00.
+      - Given a refund, when the original entries are read, then their amounts and timestamps are unchanged.
+
+  - id: SET-06
+    title: Run a settlement for a period
+    type: Functional
+    epic: SET
+    slice: S5
+    priority: Must
+    actor: Platform admin
+    source: Operator
+    layers: [UI, API, DB]
+    size: L
+    statement: >
+      As a platform admin, I want to run a settlement for a date range, so that each operator gets one
+      statement of what it is owed for that period.
+    depends_on: [SET-03, ACC-03]
+    acceptance:
+      - Given unsettled entries in the period, when the admin runs the settlement, then each operator receives one settlement record with gross fares, commission and net payout equal to the sum of those entries.
+      - Given a ledger entry already included in a settlement, when another settlement is run, then the entry is not included again.
+
+  - id: SET-07
+    title: Export a settlement statement
+    type: Functional
+    epic: SET
+    slice: S5
+    priority: Should
+    actor: Operator staff, Platform admin
+    source: Operator
+    layers: [UI, API]
+    size: S
+    statement: >
+      As an operator, I want to download a settlement statement as CSV, so that I can reconcile it in
+      my own accounting.
+    depends_on: [SET-06]
+    acceptance:
+      - Given a settlement, when its CSV is downloaded, then it has one row per ledger entry and the totals match the settlement record.
+
+  - id: SET-08
+    title: Automatic reconciliation check
+    type: Functional
+    epic: SET
+    slice: S5
+    priority: Should
+    actor: System
+    source: Platform admin
+    layers: [API, DB]
+    size: M
+    statement: >
+      The system shall check that, for every booking, the ledger entries sum to the payment captured
+      minus refunds, and flag any booking where they do not.
+    depends_on: [SET-05, BKG-02]
+    acceptance:
+      - Given a booking whose entries were deliberately corrupted in a test database, when the check runs, then that booking is flagged with the difference in cents.
+      - Given consistent data, when the check runs, then no booking is flagged.
+
+  # ------------------------------------------------------------- Operator portal
+  - id: OPS-01
+    title: Operator earnings overview
+    type: Functional
+    epic: OPS
+    slice: S4
+    priority: Must
+    actor: Operator staff
+    source: Operator
+    layers: [UI, API]
+    size: M
+    statement: >
+      As operator staff, I want to see legs carried, gross fares, platform fee and net payout for a
+      chosen period, so that I know how the platform is performing for us.
+    depends_on: [ACC-04, SET-03]
+    acceptance:
+      - Given ledger entries for the operator, when a period is selected, then the four totals equal the sums of that operator's entries in the period.
+
+  - id: OPS-02
+    title: Operator ledger entries list
+    type: Functional
+    epic: OPS
+    slice: S4
+    priority: Must
+    actor: Operator staff
+    source: Operator
+    layers: [UI, API]
+    size: M
+    statement: >
+      As operator staff, I want a list of our ledger entries with booking reference, leg, other
+      operators on the booking, fare, fee, net and status, so that I can check every payment.
+    depends_on: [ACC-04, SET-03]
+    acceptance:
+      - Given entries across several weeks, when a date filter is applied, then only entries in that range are shown.
+      - Given an entry, when it is shown, then its status reads Pending until it is included in a settlement.
+
+  - id: OPS-03
+    title: Manage routes
+    type: Functional
+    epic: OPS
+    slice: S4
+    priority: Must
+    actor: Operator staff
+    source: Operator
+    layers: [UI, API]
+    size: M
+    statement: >
+      As operator staff, I want to create and edit our routes by choosing stops in order, so that the
+      planner reflects the service we run.
+    depends_on: [ACC-04, NET-03]
+    acceptance:
+      - Given a new route saved by staff, when a rider searches between two of its stops, then the route can appear in results once it has a schedule.
+
+  - id: OPS-04
+    title: Manage schedules
+    type: Functional
+    epic: OPS
+    slice: S4
+    priority: Must
+    actor: Operator staff
+    source: Operator
+    layers: [UI, API]
+    size: M
+    statement: >
+      As operator staff, I want to add and edit scheduled trips with stop times and running days, so
+      that riders see accurate departures.
+    depends_on: [OPS-03, NET-04]
+    acceptance:
+      - Given a schedule change saved by staff, when a rider searches afterwards, then results use the new times.
+      - Given a change to a trip that has future bookings, when staff save it, then they are warned how many bookings are affected before confirming.
+
+  - id: OPS-05
+    title: Manage fares
+    type: Functional
+    epic: OPS
+    slice: S4
+    priority: Must
+    actor: Operator staff
+    source: Operator
+    layers: [UI, API]
+    size: S
+    statement: >
+      As operator staff, I want to set our fare with the date it takes effect, so that fare changes are
+      planned and riders are charged correctly.
+    depends_on: [ACC-04, NET-05, BKG-03]
+    acceptance:
+      - Given a new fare effective tomorrow, when a rider books a trip for today, then today's fare is charged.
+      - Given a new fare, when it is saved, then existing bookings keep the fare they were charged.
+
+  - id: OPS-06
+    title: Settlement history for operators
+    type: Functional
+    epic: OPS
+    slice: S5
+    priority: Should
+    actor: Operator staff
+    source: Operator
+    layers: [UI, API]
+    size: S
+    statement: >
+      As operator staff, I want to see our past settlements and download each statement, so that I can
+      match payouts to our bank deposits.
+    depends_on: [SET-07, ACC-04]
+    acceptance:
+      - Given three past settlements, when staff open Payouts, then all three are listed newest first, each with a download link for its statement.
+
+  # ------------------------------------------------------ Platform administration
+  - id: ADM-01
+    title: Onboard an operator
+    type: Functional
+    epic: ADM
+    slice: S4
+    priority: Must
+    actor: Platform admin
+    source: Platform admin
+    layers: [UI, API, DB]
+    size: M
+    statement: >
+      As a platform admin, I want to create an operator and its first staff account, so that a new
+      transit provider can join the platform.
+    depends_on: [ACC-03, NET-01]
+    acceptance:
+      - Given operator details and a staff email, when the admin saves them, then the operator exists and the staff member can sign in with operator-staff access to that operator only.
+
+  - id: ADM-02
+    title: Suspend an operator
+    type: Functional
+    epic: ADM
+    slice: S5
+    priority: Should
+    actor: Platform admin
+    source: Platform admin
+    layers: [UI, API]
+    size: S
+    statement: >
+      As a platform admin, I want to suspend an operator, so that its trips stop being offered while
+      existing tickets stay valid.
+    depends_on: [ADM-01, PLN-03]
+    acceptance:
+      - Given a suspended operator, when riders search, then none of its trips are returned.
+      - Given confirmed bookings on that operator, when it is suspended, then those bookings remain CONFIRMED.
+
+  - id: ADM-03
+    title: Change the commission rate
+    type: Functional
+    epic: ADM
+    slice: S5
+    priority: Should
+    actor: Platform admin
+    source: Platform admin
+    layers: [UI, API]
+    size: S
+    statement: >
+      As a platform admin, I want to schedule a new commission rate from a future date, so that
+      operators can be given notice of the change.
+    depends_on: [SET-01, ACC-03]
+    acceptance:
+      - Given a new rate with a past effective date, when it is saved, then it is rejected.
+      - Given a new rate effective next month, when a booking is made today, then the current rate applies.
+
+  - id: ADM-04
+    title: Audit trail of sensitive changes
+    type: Functional
+    epic: ADM
+    slice: S5
+    priority: Should
+    actor: Platform admin
+    source: Platform admin
+    layers: [API, DB]
+    size: M
+    statement: >
+      The system shall record who changed what and when for fares, commission rates, operator status
+      and settlements, and let admins view that history.
+    depends_on: [ADM-02, ADM-03, OPS-05]
+    acceptance:
+      - Given a fare change by operator staff, when an admin views the audit trail, then it shows the user, the old and new fare, and the time.
+
+  - id: ADM-05
+    title: Admin view of reconciliation flags
+    type: Functional
+    epic: ADM
+    slice: S5
+    priority: Should
+    actor: Platform admin
+    source: Platform admin
+    layers: [UI, API]
+    size: S
+    statement: >
+      As a platform admin, I want to see bookings flagged by the reconciliation check, so that I can
+      investigate money that doesn't add up.
+    depends_on: [SET-08, ACC-03]
+    acceptance:
+      - Given flagged bookings, when the admin opens Reconciliation, then each is listed with its reference, amount charged, ledger total and difference.
+
+  # -------------------------------------------------- Cross-cutting (non-functional)
+  - id: NFR-01
+    title: Passwords are never stored or logged in plain text
+    type: Non-functional
+    category: Security
+    epic: NFR
+    slice: S2
+    priority: Must
+    actor: System
+    source: Rider
+    layers: [API, DB]
+    size: S
+    statement: >
+      Passwords shall be stored only as salted hashes from an adaptive algorithm (bcrypt or Argon2) and
+      shall never appear in logs, API responses or error messages.
+    depends_on: [FND-02]
+    acceptance:
+      - Given a registered user, when the users table is inspected, then no password column contains the original password.
+      - Given a failed sign-in, when the API logs are inspected, then the submitted password does not appear.
+
+  - id: NFR-02
+    title: Authentication required by default
+    type: Non-functional
+    category: Security
+    epic: NFR
+    slice: S2
+    priority: Must
+    actor: System
+    source: Product owner
+    layers: [API]
+    size: S
+    statement: >
+      Every API endpoint shall require authentication except health, registration, sign-in, stop search
+      and trip search; this shall be enforced by an automated test that lists all endpoints.
+    depends_on: [ACC-03]
+    acceptance:
+      - Given a newly added endpoint not on the public list, when the test suite runs without a session, then the endpoint returns 401 or the test fails.
+
+  - id: NFR-03
+    title: Money is never stored as floating point
+    type: Non-functional
+    category: Data integrity
+    epic: NFR
+    slice: S1
+    priority: Must
+    actor: System
+    source: Operator
+    layers: [API, DB]
+    size: S
+    statement: >
+      All monetary amounts shall be stored and computed as integer cents (or exact decimals), with
+      the currency recorded, in the database, the API and the client.
+    depends_on: [FND-02]
+    acceptance:
+      - Given the schema, when every money column is inspected, then none uses a floating-point type.
+      - Given an API response containing money, when it is parsed, then amounts are integer cents with a currency code.
+
+  - id: NFR-04
+    title: Booking, payment and ledger commit together
+    type: Non-functional
+    category: Data integrity
+    epic: NFR
+    slice: S2
+    priority: Must
+    actor: System
+    source: Operator
+    layers: [API, DB]
+    size: M
+    statement: >
+      Confirming a booking, recording its payment and writing its ledger entries shall happen in one
+      database transaction, so that either all are saved or none are.
+    depends_on: [SET-02]
+    acceptance:
+      - Given a test that forces a failure after the payment is recorded but before ledger entries are written, when it runs, then no booking, payment or ledger entry is saved.
+
+  - id: NFR-05
+    title: Append-only ledger
+    type: Non-functional
+    category: Data integrity
+    epic: NFR
+    slice: S2
+    priority: Must
+    actor: System
+    source: Operator
+    layers: [API, DB]
+    size: S
+    statement: >
+      Ledger entries shall never be updated or deleted; corrections shall only be made by writing new
+      entries, and each entry shall record its booking, leg, operator, amount, entry type, commission
+      rate applied and creation time.
+    depends_on: [SET-02]
+    acceptance:
+      - Given an existing ledger entry, when an update or delete is attempted through the API or directly in the database as the application user, then it is refused.
+
+  - id: NFR-06
+    title: Trip search response time
+    type: Non-functional
+    category: Performance
+    epic: NFR
+    slice: S3
+    priority: Should
+    actor: System
+    source: Rider
+    layers: [API, DB]
+    size: M
+    statement: >
+      Trip search with up to two transfers shall return results within 2 seconds for 95% of requests
+      on the demo network, measured on a developer laptop.
+    depends_on: [PLN-04]
+    acceptance:
+      - Given 200 random searches on the seeded network, when they are timed, then the 95th-percentile response time is under 2 seconds.
+
+  - id: NFR-07
+    title: Accessible rider screens
+    type: Non-functional
+    category: Accessibility
+    epic: NFR
+    slice: S1
+    priority: Should
+    actor: Rider
+    source: Rider
+    layers: [UI]
+    size: M
+    statement: >
+      Rider-facing screens shall meet WCAG 2.1 level AA for colour contrast, keyboard operation and
+      labelled form fields, and remain usable at a 360-pixel-wide viewport.
+    depends_on: [PLN-01]
+    acceptance:
+      - Given each rider screen, when scanned with an automated accessibility checker, then no AA violations are reported.
+      - Given a 360-pixel-wide viewport, when each rider screen is used, then no content requires horizontal scrolling.
+
+  - id: NFR-08
+    title: Test coverage of money logic
+    type: Non-functional
+    category: Maintainability
+    epic: NFR
+    slice: S2
+    priority: Must
+    actor: Developer
+    source: Product owner
+    layers: [API]
+    size: S
+    statement: >
+      Fare calculation, revenue split and settlement code shall have at least 80% line coverage from
+      automated tests, and every acceptance criterion of a Must requirement shall be covered by at
+      least one automated test.
+    depends_on: [FND-03, SET-02]
+    acceptance:
+      - Given a pull request, when the checks run, then the build fails if coverage of the money-logic packages falls below 80%.
+
+  - id: NFR-09
+    title: Consistent, safe error responses
+    type: Non-functional
+    category: Reliability
+    epic: NFR
+    slice: S1
+    priority: Should
+    actor: System
+    source: Product owner
+    layers: [API, UI]
+    size: S
+    statement: >
+      The API shall return errors in one JSON format with a machine-readable code and a human-readable
+      message, and shall never expose stack traces or SQL to clients.
+    depends_on: [FND-01]
+    acceptance:
+      - Given an unexpected server error, when a client receives the response, then it contains only the standard error fields and no stack trace.

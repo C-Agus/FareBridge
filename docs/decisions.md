@@ -1,0 +1,79 @@
+# Decision log
+
+Short records of decisions that shape the project, newest last. Each entry says what was decided,
+why, and what it costs.
+
+## D1 — Stack: React + TypeScript, Spring Boot, PostgreSQL
+
+*2026-10-07.* **Decided:** a React (TypeScript) client, a Java Spring Boot REST API and a PostgreSQL
+database. **Why:** the product needs several user types, relational data and server-side money
+logic; Postgres is the most-used database among professional developers and React the most-used
+front-end framework (Stack Overflow Developer Survey 2025); Java with Spring Boot is a standard
+back-end choice in banking and enterprise. **Cost:** three technologies to learn at once; mitigated
+by AI-assisted development and by building in thin slices.
+
+## D2 — Build in thin, end-to-end slices
+
+*2026-10-09.* **Decided:** organise the backlog into slices S0–S5, each runnable through all three
+tiers, with S0–S3 as the MVP. **Why:** with AI writing most of the code, the main risk is parts
+that each look right but don't fit together; building end to end early exposes those mismatches
+while they are cheap to fix. **Cost:** some features (e.g. operator self-service) wait for later
+slices and are covered by seed data until then.
+
+## D3 — MoSCoW priorities, and a Must never depends on a lower priority
+
+*2026-10-09.* **Decided:** prioritise with Must, Should, Could and Won't, and enforce that a *Must*
+requirement's dependencies are also *Must*. **Why:** keeps the MVP self-contained, so cutting
+Should and Could items can never break it.
+
+## D4 — Revenue model for pass 1: 10% commission per booking
+
+*2026-10-09.* **Decided:** assume a configurable commission, initially 10%, taken per leg.
+
+**Alternatives considered** (all four were listed in Assignment 1):
+
+| Model | Why not first |
+|---|---|
+| **Commission per booking** (chosen) | The platform earns only when it delivers a trip, it earns from the first booking even at small-town scale, the fee is shown to riders at checkout, and it exercises the revenue split that is the core of the product. |
+| **Advertising** | Needs a large audience to earn meaningfully, which a small town doesn't have; adds user tracking and privacy concerns; clutters an app meant to be accessible to everyone. |
+| **Rider subscription** | An up-front monthly cost is a barrier for the riders the platform most wants to help; and splitting a flat fee among operators needs usage-based allocation, which is harder than splitting a per-trip fare. |
+| **Licensing to transit agencies** | Needs a real agency customer and contract; a later business-to-business option. |
+
+**Can it change?** Yes. The rate is configurable (SET-01, ADM-03), and the ledger records each
+entry's type, so other revenue (a subscription fee, ad revenue) can be added as new entry types
+without changing how existing entries work. Moving to another model, or a hybrid, would go through
+a change request and become a new epic in a later elicitation pass. **Open:** Q1 and Q2 in
+[elicitation.md](elicitation.md).
+
+## D5 — Append-only ledger in integer cents
+
+*2026-10-09.* **Decided:** ledger entries are never updated or deleted, money is stored as integer
+cents, and booking, payment and ledger entries commit in one transaction (NFR-03, NFR-04, NFR-05).
+**Why:** these are the standard safeguards for financial records; they make the money flow
+auditable and reconcilable to the cent.
+
+## D6 — Backlog stored as data, documents generated
+
+*2026-10-09.* **Decided:** `backlog/requirements.yaml` is the single source of truth;
+`tools/build_backlog.py` validates it and generates `docs/backlog.md`, `docs/dependencies.md` and
+`backlog/backlog.csv`. **Why:** dependency mistakes (unknown IDs, cycles, depending on a later
+slice) are caught automatically instead of by eye, and the CSV can later be imported into GitHub
+Issues or a project board.
+
+## D7 — AI-driven, human-reviewed workflow
+
+*2026-12-21.* **Decided:** every change starts from a GitHub issue and is made on a branch named
+`<issue#>_<short_name>` by the AI agent, which opens a pull request labelled `ai-generated` that
+links the issue, lists requirement IDs and maps each acceptance criterion to its test. The agent
+never pushes to `main` and never merges; the owner reviews and merges. `main` is protected by a
+ruleset. **Why:** this is how teams use coding agents in practice; the review step is where human
+judgment matters, and it leaves a clear trail of issue → PR → review → merge (FND-04).
+
+## D8 — Continue as a portfolio project named FareBridge
+
+*2026-12-21.* **Decided:** the course has ended; the project continues as a public portfolio
+project named **FareBridge**, in a new repository. The original course repository stays as a
+private, unchanged archive, and this repository starts from its backlog, documentation and
+wireframes. **Consequence:** constraint C3 (MVP demoable within the Fall 2026 term) no longer
+applies and will be retired through a change request.
+

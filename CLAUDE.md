@@ -1,0 +1,74 @@
+# CLAUDE.md: FareBridge
+
+## What this is
+A web app that plans trips across independent transit operators in one small (fictional) town,
+sells **one ticket for the whole trip**, and **splits the fare among the operators** in an
+append-only ledger. It began as a CEN4020 Software Engineering project at Florida State University
+(where the requirements backlog was produced) and is now developed as a portfolio project. It's built by an AI coding agent under human review:
+the owner (`C-Agus`) decides scope, reviews every PR and merges.
+
+## Stack
+- `client/`: React + TypeScript (responsive web; rider app, operator portal, admin)
+- `api/`: Java + Spring Boot REST API
+- PostgreSQL, with versioned migrations applied on API startup (FND-02)
+- Whole stack runs locally with one command via Docker (FND-01)
+- GitHub Actions on every PR builds both tiers and runs all tests (FND-03)
+
+(Layout is planned; confirm and update this file in the S0 PR.)
+
+## Current state
+Requirements backlog, decision log and wireframes only; no application code yet.
+Pending change request: split slice S2 into S2a/S2b/S2c and retire constraint C3 (see D8).
+Then slice S0 (FND-01 → FND-04). Slices are built in order; MVP = S0 through S3.
+
+## Repository map
+| Path | Contents |
+|---|---|
+| `backlog/requirements.yaml` | **Single source of truth** for requirements (IDs like `SET-04`) |
+| `tools/build_backlog.py` | Validates the YAML and generates the docs and CSV |
+| `docs/backlog.md`, `docs/dependencies.md`, `backlog/backlog.csv` | **Generated. Never hand-edit** |
+| `docs/elicitation.md` | Scope, stakeholders, assumptions, open questions (Q1–Q9), glossary |
+| `docs/decisions.md` | Decision log; add new entries as the next D-number |
+| `docs/wireframes/` | Early UI sketches (HTML + PNG) |
+| `prompts/` | Prompts used to produce the backlog |
+
+## Backlog tooling
+```bash
+pip install pyyaml
+python tools/build_backlog.py          # validate + regenerate
+python tools/build_backlog.py --check  # validate only; fails if generated docs are stale
+```
+The validator rejects unknown/self dependencies, cycles, depending on a later slice, and a Must
+depending on a lower priority. Requirement changes are change requests: edit the YAML,
+regenerate, and log the reason in `docs/decisions.md`.
+
+A requirement is **done** when each of its Given/When/Then acceptance criteria has a passing
+automated test. Name or comment tests with the requirement ID they cover.
+
+## Workflow
+- Every change starts from a GitHub issue.
+- Work on a branch named `<issue#>_<short_name>`. **Never commit or push to `main`, and never merge.**
+- Commit messages: imperative subject, requirement IDs, ending `- closes #N` or `- part of #N`.
+  A `Co-Authored-By` trailer for the agent is welcome.
+- Run the tests before pushing. Open a PR that links the issue, lists requirement IDs, maps each
+  acceptance criterion to its test, says how it was tested, and flags anything touching money,
+  auth or the schema. Label it `ai-generated`.
+- One requirement or a small group from the same slice per PR.
+- Open questions in `docs/elicitation.md` belong to the owner. Ask; don't assume.
+- No secrets or `.env` files in commits; use environment variables and `.env.example`.
+- Keep this file current when the architecture, conventions or roadmap change.
+
+## Money rules (non-negotiable; reviewed hardest)
+- Integer cents plus a currency code in the DB, API JSON and client. No floating point (NFR-03).
+- Commission rate stored with an effective date (initially 10%); the rate in force at booking time applies (SET-01).
+- Commission is per leg, whole cents, **rounded half up**; the platform gets the sum of the per-leg
+  commissions; each booking's entries sum **exactly** to the charge (SET-04).
+  Example: legs $2.00 (A) + $1.50 (B) → A $1.80, B $1.35, platform $0.35. A $1.25 leg → fee $0.13.
+- Ledger is append-only: no UPDATE or DELETE, even as the app DB user; corrections are reversal entries (NFR-05, SET-05).
+- Booking, payment and ledger entries commit in one transaction (NFR-04); checkout is idempotent (BKG-04).
+- Payments go through a mock provider only.
+- ≥80% line coverage on fare, split and settlement code, enforced in CI (NFR-08).
+
+## Explaining changes
+For schema, ledger/settlement and authentication changes, explain the **why** in the PR, not just
+the what. Keep PR summaries concise, say exactly what changed, and make no changes beyond the issue.

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Operator payouts dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1f4fd8}a:hover{color:#173aa3}
+</style>
+</head>
+<body>
+<div style="min-height: 760px; box-sizing: border-box; background: #ffffff; color: #1a1d21; font-family: 'IBM Plex Sans', system-ui, sans-serif; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px 24px; border-bottom: 1.5px solid #c9ced6">
+<div style="font-family: 'IBM Plex Mono', monospace; font-size: 14px; font-weight: 500">[App name] · Operator portal</div>
+<button type="button" style="min-height: 44px; padding: 0 14px; border: 1.5px solid #1a1d21; border-radius: 8px; background: #ffffff; color: #1a1d21; font: inherit; font-size: 14px">Operator B</button>
+</div>
+<div style="flex-grow: 1; display: flex; flex-wrap: wrap">
+<nav style="flex: 1 1 200px; box-sizing: border-box; padding: 16px; border-right: 1.5px solid #c9ced6; display: flex; flex-direction: column; gap: 4px">
+<a href="#overview" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #1a1d21; font-size: 15px; text-decoration: none">Overview</a>
+<a href="#routes" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #1a1d21; font-size: 15px; text-decoration: none">Routes</a>
+<a href="#schedules" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #1a1d21; font-size: 15px; text-decoration: none">Schedules</a>
+<a href="#fares" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #1a1d21; font-size: 15px; text-decoration: none">Fares</a>
+<a href="#payouts" style="display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; background: #1f4fd8; color: #ffffff; font-size: 15px; font-weight: 600; text-decoration: none">Payouts</a>
+</nav>
+<main id="payouts" style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 600">Payouts</h1>
+<div style="font-size: 14px; color: #4a525e">This week · next settlement [date]</div>
+</div>
+<button type="button" style="min-height: 44px; padding: 0 16px; border: 1.5px solid #1a1d21; border-radius: 8px; background: #ffffff; color: #1a1d21; font: inherit; font-size: 14px">Export CSV</button>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<div style="flex: 1 1 160px; padding: 16px; border: 1.5px solid #c9ced6; border-radius: 8px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 13px; color: #4a525e">Legs carried</div>
+<div style="font-size: 28px; font-weight: 600">3</div>
+</div>
+<div style="flex: 1 1 160px; padding: 16px; border: 1.5px solid #c9ced6; border-radius: 8px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 13px; color: #4a525e">Gross fares</div>
+<div style="font-size: 28px; font-weight: 600">$4.50</div>
+</div>
+<div style="flex: 1 1 160px; padding: 16px; border: 1.5px solid #c9ced6; border-radius: 8px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 13px; color: #4a525e">Platform fee</div>
+<div style="font-size: 28px; font-weight: 600">$0.45</div>
+</div>
+<div style="flex: 1 1 160px; padding: 16px; border: 1.5px solid #1a1d21; border-radius: 8px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 13px; color: #4a525e">Net payout</div>
+<div style="font-size: 28px; font-weight: 600">$4.05</div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #4a525e; text-transform: uppercase; letter-spacing: 0.06em">Ledger entries</div>
+<div style="overflow-x: auto; border: 1.5px solid #c9ced6; border-radius: 8px">
+<table style="width: 100%; min-width: 720px; border-collapse: collapse; font-size: 14px">
+<thead>
+<tr style="background: #f1f3f6; text-align: left">
+<th style="padding: 12px 14px; font-weight: 600">Booking</th>
+<th style="padding: 12px 14px; font-weight: 600">Your leg</th>
+<th style="padding: 12px 14px; font-weight: 600">Shared with</th>
+<th style="padding: 12px 14px; font-weight: 600; text-align: right">Fare</th>
+<th style="padding: 12px 14px; font-weight: 600; text-align: right">Fee</th>
+<th style="padding: 12px 14px; font-weight: 600; text-align: right">Net</th>
+<th style="padding: 12px 14px; font-weight: 600">Status</th>
+</tr>
+</thead>
+<tbody>
+<tr style="border-top: 1.5px solid #c9ced6">
+<td style="padding: 12px 14px; font-family: 'IBM Plex Mono', monospace">#1042</td>
+<td style="padding: 12px 14px">Transfer Stop to Clinic</td>
+<td style="padding: 12px 14px">Operator A</td>
+<td style="padding: 12px 14px; text-align: right">$1.50</td>
+<td style="padding: 12px 14px; text-align: right">$0.15</td>
+<td style="padding: 12px 14px; text-align: right; font-weight: 600">$1.35</td>
+<td style="padding: 12px 14px">Pending</td>
+</tr>
+<tr style="border-top: 1.5px solid #c9ced6">
+<td style="padding: 12px 14px; font-family: 'IBM Plex Mono', monospace">#1039</td>
+<td style="padding: 12px 14px">Campus to Transfer Stop</td>
+<td style="padding: 12px 14px">Operator A</td>
+<td style="padding: 12px 14px; text-align: right">$1.50</td>
+<td style="padding: 12px 14px; text-align: right">$0.15</td>
+<td style="padding: 12px 14px; text-align: right; font-weight: 600">$1.35</td>
+<td style="padding: 12px 14px">Pending</td>
+</tr>
+<tr style="border-top: 1.5px solid #c9ced6">
+<td style="padding: 12px 14px; font-family: 'IBM Plex Mono', monospace">#1031</td>
+<td style="padding: 12px 14px">Transfer Stop to Clinic</td>
+<td style="padding: 12px 14px">None (single operator)</td>
+<td style="padding: 12px 14px; text-align: right">$1.50</td>
+<td style="padding: 12px 14px; text-align: right">$0.15</td>
+<td style="padding: 12px 14px; text-align: right; font-weight: 600">$1.35</td>
+<td style="padding: 12px 14px">Settled</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</main>
+</div>
+</div>
+</body>
+</html>
