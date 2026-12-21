@@ -9,6 +9,9 @@ spring:
     hikari:
       # Must stay below the client's 5 s timeout, so a lost database is reported as DOWN.
       connection-timeout: 3000
+  flyway:
+    # Fail on a misnamed script instead of silently skipping it.
+    validate-migration-naming: true
 
 # Spring Boot's built-in health endpoint, served at /api/health. It checks the database too.
 # Only "health" is exposed, and only its status, so it reveals nothing about the internals.

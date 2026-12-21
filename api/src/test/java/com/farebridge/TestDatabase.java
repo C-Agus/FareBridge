@@ -7,7 +7,7 @@ import java.sql.Statement;
 import java.util.UUID;
 
 /**
- * A new, empty PostgreSQL database for one test class, dropped afterwards.
+ * A new, empty PostgreSQL database for a test, dropped when closed.
  *
  * <p>The server is the one from {@code docker compose up -d db} unless TEST_DB_SERVER, DB_USER and
  * DB_PASSWORD say otherwise. Tests never touch the development database on that server.

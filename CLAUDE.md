@@ -9,22 +9,25 @@ the owner (`C-Agus`) decides scope, reviews every PR and merges.
 
 ## Stack
 - `client/`: React + TypeScript (responsive web; rider app, operator portal, admin)
-- `api/`: Java + Spring Boot REST API
-- PostgreSQL, with versioned migrations applied on API startup (FND-02)
-- Whole stack runs locally with one command via Docker (FND-01)
-- GitHub Actions on every PR builds both tiers and runs all tests (FND-03)
-
-(Layout is planned; confirm and update this file in the S0 PR.)
+  Built with Vite, tested with Vitest, served by nginx, which forwards `/api` to the API
+- `api/`: Java 21 + Spring Boot REST API, built with Maven (`./mvnw`)
+- PostgreSQL 17, with Flyway migrations applied on API startup (FND-02)
+- Whole stack runs locally with `docker compose up --build` (FND-01)
+- Planned: GitHub Actions on every PR builds both tiers and runs all tests (FND-03)
 
 ## Current state
-Requirements backlog, decision log and wireframes only; no application code yet.
-Next: slice S0 (FND-01 → FND-04). Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5
+Slice S0 in progress: the local stack (FND-01) and migrations (FND-02) are in place; no product features
+yet. Next: FND-03, then FND-04. Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5
 (S2 was split in D9); MVP = S0 through S3. Build S2c right after S2b: until S2c lands, confirmed
 bookings have no ledger entries.
 
 ## Repository map
 | Path | Contents |
 |---|---|
+| `client/`, `api/` | Web client and REST API |
+| `api/src/main/resources/db/migration/` | Flyway migrations, `V<n>__<name>.sql`. **Never edit a merged one**; add the next number |
+| `docker-compose.yml` | Local stack: `web` (3000), `api` (8080), `db` (5432) |
+| `tools/smoke_test.py` | Starts the stack in Docker and checks it end to end |
 | `backlog/requirements.yaml` | **Single source of truth** for requirements (IDs like `SET-04`) |
 | `tools/build_backlog.py` | Validates the YAML and generates the docs and CSV |
 | `docs/backlog.md`, `docs/dependencies.md`, `backlog/backlog.csv` | **Generated. Never hand-edit** |
@@ -32,6 +35,14 @@ bookings have no ledger entries.
 | `docs/decisions.md` | Decision log; add new entries as the next D-number |
 | `docs/wireframes/` | Early UI sketches (HTML + PNG) |
 | `prompts/` | Prompts used to produce the backlog |
+
+## Tests
+```bash
+docker compose up -d db && (cd api && ./mvnw verify)            # API, against real PostgreSQL
+(cd client && npm ci && npm test && npm run build)              # client tests, type check, build
+python tools/smoke_test.py                                      # whole stack in Docker
+```
+API tests that need a database use `TestDatabase`, which creates a temporary one.
 
 ## Backlog tooling
 ```bash
