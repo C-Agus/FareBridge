@@ -35,12 +35,14 @@ each work end to end through all three tiers and can be demoed.
 ```mermaid
 flowchart LR
   S0["S0 Walking skeleton"] --> S1["S1 Find a trip"]
-  S1 --> S2["S2 Book and pay<br/>single-operator trip"]
-  S2 --> S3["S3 Multi-operator trip<br/>with revenue split"]
+  S1 --> S2a["S2a Accounts<br/>and roles"]
+  S2a --> S2b["S2b Book and pay<br/>(mock)"]
+  S2b --> S2c["S2c Ledger"]
+  S2c --> S3["S3 Multi-operator trip<br/>with revenue split"]
   S3 --> S4["S4 Operator<br/>self-service"]
   S4 --> S5["S5 Settlement and<br/>administration"]
   classDef mvp stroke-width:3px
-  class S0,S1,S2,S3 mvp
+  class S0,S1,S2a,S2b,S2c,S3 mvp
 ```
 
 **MVP = S0–S3** (thick borders): a rider can find, book and pay for a trip that transfers between

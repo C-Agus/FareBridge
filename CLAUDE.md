@@ -18,8 +18,9 @@ the owner (`C-Agus`) decides scope, reviews every PR and merges.
 
 ## Current state
 Requirements backlog, decision log and wireframes only; no application code yet.
-Pending change request: split slice S2 into S2a/S2b/S2c and retire constraint C3 (see D8).
-Then slice S0 (FND-01 → FND-04). Slices are built in order; MVP = S0 through S3.
+Next: slice S0 (FND-01 → FND-04). Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5
+(S2 was split in D9); MVP = S0 through S3. Build S2c right after S2b: until S2c lands, confirmed
+bookings have no ledger entries.
 
 ## Repository map
 | Path | Contents |
