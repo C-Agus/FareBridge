@@ -9,7 +9,7 @@ import java.util.UUID;
 /**
  * A new, empty PostgreSQL database for a test, dropped when closed.
  *
- * <p>The server is the one from {@code docker compose up -d db} unless TEST_DB_SERVER, DB_USER and
+ * <p>The server is the one from {@code docker compose up -d --wait db} unless TEST_DB_SERVER, DB_USER and
  * DB_PASSWORD say otherwise. Tests never touch the development database on that server.
  */
 final class TestDatabase implements AutoCloseable {
@@ -43,7 +43,7 @@ final class TestDatabase implements AutoCloseable {
             s.execute(sql);
         } catch (SQLException e) {
             throw new IllegalStateException(
-                    "Tests need PostgreSQL at " + SERVER + " (start it with: docker compose up -d db)", e);
+                    "Tests need PostgreSQL at " + SERVER + " (start it with: docker compose up -d --wait db)", e);
         }
     }
 

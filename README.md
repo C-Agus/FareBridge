@@ -45,7 +45,7 @@ delete the data too. If a port is taken, copy `.env.example` to `.env` and chang
 | What | Command | Needs |
 |---|---|---|
 | Whole stack | `python tools/smoke_test.py` (`python3` on some Linux systems) | Docker, Python 3.9+ |
-| API | `docker compose up -d db`, then in `api/`: `./mvnw verify` (Windows: `.\mvnw.cmd verify`) | Docker, JDK 21 |
+| API | `docker compose up -d --wait db`, then in `api/`: `./mvnw verify` (Windows: `.\mvnw.cmd verify`) | Docker, JDK 21 |
 | Client | in `client/`: `npm ci`, `npm test`, `npm run build` | Node 22.22+ or 24.15+ |
 
 The API tests create their own temporary databases and never touch the development one. If you changed

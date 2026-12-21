@@ -34,7 +34,7 @@ class MigrationTest {
     void startingOnAnEmptyDatabaseAppliesEveryMigration() throws Exception {
         List<Integer> scripts = versionsOfScriptsIn(MIGRATIONS);
 
-        String schemaVersion = startAndStopApi(MIGRATIONS);
+        String schemaVersion = startAndStopApi();
 
         assertThat(scripts).isNotEmpty();
         assertThat(appliedVersions()).isEqualTo(scripts);
@@ -44,7 +44,7 @@ class MigrationTest {
     /** Criterion 1: "in order" means by version number. See the scripts in db/ordering. */
     @Test
     void migrationsAreAppliedInVersionOrder() throws Exception {
-        String schemaVersion = startAndStopApi(MIGRATIONS + "," + ORDERING_EXAMPLE);
+        String schemaVersion = startAndStopApi("--spring.flyway.locations=" + MIGRATIONS + "," + ORDERING_EXAMPLE);
 
         assertThat(appliedVersions()).isSorted().endsWith(999, 1000);
         assertThat(schemaVersion).isEqualTo("1000");
@@ -53,24 +53,28 @@ class MigrationTest {
     /** Criterion 2: a restart succeeds and leaves the migration history exactly as it was. */
     @Test
     void restartingAppliesNothingAgain() throws Exception {
-        startAndStopApi(MIGRATIONS);
+        startAndStopApi();
         List<String> before = history("version || ' ' || checksum || ' ' || installed_on");
 
-        startAndStopApi(MIGRATIONS);
+        startAndStopApi();
 
         assertThat(before).isNotEmpty();
         assertThat(history("version || ' ' || checksum || ' ' || installed_on")).isEqualTo(before);
     }
 
-    /** Returns the schema version the API ended up on. Throws if the API fails to start. */
-    private String startAndStopApi(String locations) {
+    /**
+     * Starts the API with its own configuration, plus any extra arguments, and returns the schema
+     * version it ended up on. Throws if the API fails to start.
+     */
+    private String startAndStopApi(String... extraArguments) {
+        List<String> arguments = new ArrayList<>(List.of(
+                "--spring.datasource.url=" + database.url(),
+                "--spring.datasource.username=" + TestDatabase.USER,
+                "--spring.datasource.password=" + TestDatabase.PASSWORD));
+        arguments.addAll(List.of(extraArguments));
         try (ConfigurableApplicationContext api = new SpringApplicationBuilder(FareBridgeApplication.class)
                 .web(WebApplicationType.NONE)
-                .run(
-                        "--spring.datasource.url=" + database.url(),
-                        "--spring.datasource.username=" + TestDatabase.USER,
-                        "--spring.datasource.password=" + TestDatabase.PASSWORD,
-                        "--spring.flyway.locations=" + locations)) {
+                .run(arguments.toArray(String[]::new))) {
             return api.getBean(Flyway.class).info().current().getVersion().getVersion();
         }
     }

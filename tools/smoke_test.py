@@ -4,13 +4,14 @@
 Usage:
     python tools/smoke_test.py
 
-Needs Docker and Python 3.9+, nothing else. It runs as a separate Compose project on its own
+What the page displays is covered by the client's own tests. Needs Docker and Python 3.9+, nothing else. It runs as a separate Compose project on its own
 ports and removes everything it created, so it never touches your development stack or its data.
 """
 from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -39,11 +40,19 @@ def get(path: str) -> tuple[int, str]:
 
 
 def is_up(answer: tuple[int, str]) -> bool:
-    return answer[0] == 200 and json.loads(answer[1]).get("status") == "UP"
+    try:
+        return answer[0] == 200 and json.loads(answer[1]).get("status") == "UP"
+    except ValueError:  # e.g. an HTML page instead of the API's JSON
+        return False
 
 
 def is_home_page(answer: tuple[int, str]) -> bool:
-    return answer[0] == 200 and '<div id="root">' in answer[1]
+    """The page itself, and the script that renders it. nginx answers unknown paths with the page."""
+    script = re.search(r'<script[^>]* src="([^"]+)"', answer[1])
+    if answer[0] != 200 or script is None:
+        return False
+    status, body = get(script.group(1))
+    return status == 200 and "<html" not in body[:200]
 
 
 def expect(what: str, path: str, ok, seconds: int) -> None:
@@ -59,7 +68,7 @@ def main() -> int:
     try:
         compose("up", "--build", "--detach")
         expect("FND-01.1  database, API and web client start with one command", "/api/health", is_up, 120)
-        expect("FND-01.2  the home page is served, and reaches the API's health report", "/", is_home_page, 10)
+        expect("FND-01.2  the home page and its script are served", "/", is_home_page, 10)
         compose("stop", "api")
         expect("FND-01.3  with the API stopped, health answers 502", "/api/health", lambda a: a[0] == 502, 30)
         expect("FND-01.3  with the API stopped, the home page still loads", "/", is_home_page, 10)

@@ -38,7 +38,7 @@ bookings have no ledger entries.
 
 ## Tests
 ```bash
-docker compose up -d db && (cd api && ./mvnw verify)            # API, against real PostgreSQL
+docker compose up -d --wait db && (cd api && ./mvnw verify)     # API, against real PostgreSQL
 (cd client && npm ci && npm test && npm run build)              # client tests, type check, build
 python tools/smoke_test.py                                      # whole stack in Docker
 ```
