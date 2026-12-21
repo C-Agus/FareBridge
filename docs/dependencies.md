@@ -10,19 +10,23 @@ How the requirements in [backlog.md](backlog.md) depend on each other, at two le
 flowchart LR
   S0["S0 Walking skeleton<br/>4 requirements"]
   S1["S1 Find a trip<br/>14 requirements"]
-  S2["S2 Book and pay for a single-operator trip<br/>16 requirements"]
+  S2a["S2a Accounts and roles<br/>5 requirements"]
+  S2b["S2b Book and pay (mock)<br/>7 requirements"]
+  S2c["S2c Ledger<br/>4 requirements"]
   S3["S3 Multi-operator trip with revenue split<br/>5 requirements"]
   S4["S4 Operator self-service<br/>7 requirements"]
   S5["S5 Settlement and administration<br/>10 requirements"]
   BL["BL Unscheduled backlog<br/>3 requirements"]
   S0 --> S1
-  S1 --> S2
-  S2 --> S3
+  S1 --> S2a
+  S2a --> S2b
+  S2b --> S2c
+  S2c --> S3
   S3 --> S4
   S4 --> S5
   S5 --> BL
   classDef mvp stroke-width:3px
-  class S0,S1,S2,S3 mvp
+  class S0,S1,S2a,S2b,S2c,S3 mvp
 ```
 
 S0–S3 (thick borders) form the MVP. Each slice builds on the one before it. The table counts the requirement-level dependencies that cross from one slice into a later one; they show *why* each slice has to wait for the earlier ones.
@@ -30,15 +34,23 @@ S0–S3 (thick borders) form the MVP. Each slice builds on the one before it. Th
 | From slice | To slice | Requirement dependencies crossing |
 |---|---|---|
 | S0 | S1 | 5 |
-| S0 | S2 | 4 |
-| S1 | S2 | 3 |
+| S0 | S2a | 2 |
+| S0 | S2b | 1 |
+| S0 | S2c | 1 |
+| S1 | S2b | 3 |
 | S1 | S3 | 3 |
 | S1 | S4 | 4 |
 | S1 | S5 | 1 |
-| S2 | S3 | 3 |
-| S2 | S4 | 3 |
-| S2 | S5 | 7 |
-| S2 | BL | 1 |
+| S2a | S2b | 3 |
+| S2a | S4 | 2 |
+| S2a | S5 | 3 |
+| S2a | BL | 1 |
+| S2b | S2c | 3 |
+| S2b | S3 | 1 |
+| S2b | S4 | 1 |
+| S2b | S5 | 3 |
+| S2c | S3 | 2 |
+| S2c | S5 | 1 |
 | S3 | S4 | 2 |
 | S3 | S5 | 2 |
 | S3 | BL | 2 |
@@ -47,11 +59,13 @@ S0–S3 (thick borders) form the MVP. Each slice builds on the one before it. Th
 ### What each slice needs from earlier slices
 
 - **S1 Find a trip** needs: [FND-01](backlog.md#fnd-01) (S0), [FND-02](backlog.md#fnd-02) (S0)
-- **S2 Book and pay for a single-operator trip** needs: [FND-02](backlog.md#fnd-02) (S0), [FND-03](backlog.md#fnd-03) (S0), [NET-04](backlog.md#net-04) (S1), [NET-05](backlog.md#net-05) (S1), [PLN-05](backlog.md#pln-05) (S1)
-- **S3 Multi-operator trip with revenue split** needs: [NET-06](backlog.md#net-06) (S1), [NFR-03](backlog.md#nfr-03) (S1), [PLN-03](backlog.md#pln-03) (S1), [BKG-02](backlog.md#bkg-02) (S2), [SET-02](backlog.md#set-02) (S2)
-- **S4 Operator self-service** needs: [NET-01](backlog.md#net-01) (S1), [NET-03](backlog.md#net-03) (S1), [NET-04](backlog.md#net-04) (S1), [NET-05](backlog.md#net-05) (S1), [ACC-03](backlog.md#acc-03) (S2), [BKG-03](backlog.md#bkg-03) (S2), [SET-03](backlog.md#set-03) (S3)
-- **S5 Settlement and administration** needs: [PLN-03](backlog.md#pln-03) (S1), [ACC-03](backlog.md#acc-03) (S2), [BKG-02](backlog.md#bkg-02) (S2), [BKG-06](backlog.md#bkg-06) (S2), [NFR-05](backlog.md#nfr-05) (S2), [SET-01](backlog.md#set-01) (S2), [SET-03](backlog.md#set-03) (S3), [ACC-04](backlog.md#acc-04) (S4), [ADM-01](backlog.md#adm-01) (S4), [OPS-05](backlog.md#ops-05) (S4)
-- **BL Unscheduled backlog** needs: [ACC-02](backlog.md#acc-02) (S2), [PLN-04](backlog.md#pln-04) (S3)
+- **S2a Accounts and roles** needs: [FND-02](backlog.md#fnd-02) (S0)
+- **S2b Book and pay (mock)** needs: [FND-02](backlog.md#fnd-02) (S0), [NET-04](backlog.md#net-04) (S1), [NET-05](backlog.md#net-05) (S1), [PLN-05](backlog.md#pln-05) (S1), [ACC-01](backlog.md#acc-01) (S2a), [ACC-02](backlog.md#acc-02) (S2a), [ACC-03](backlog.md#acc-03) (S2a)
+- **S2c Ledger** needs: [FND-03](backlog.md#fnd-03) (S0), [BKG-02](backlog.md#bkg-02) (S2b), [BKG-03](backlog.md#bkg-03) (S2b), [SET-01](backlog.md#set-01) (S2b)
+- **S3 Multi-operator trip with revenue split** needs: [NET-06](backlog.md#net-06) (S1), [NFR-03](backlog.md#nfr-03) (S1), [PLN-03](backlog.md#pln-03) (S1), [BKG-02](backlog.md#bkg-02) (S2b), [SET-02](backlog.md#set-02) (S2c)
+- **S4 Operator self-service** needs: [NET-01](backlog.md#net-01) (S1), [NET-03](backlog.md#net-03) (S1), [NET-04](backlog.md#net-04) (S1), [NET-05](backlog.md#net-05) (S1), [ACC-03](backlog.md#acc-03) (S2a), [BKG-03](backlog.md#bkg-03) (S2b), [SET-03](backlog.md#set-03) (S3)
+- **S5 Settlement and administration** needs: [PLN-03](backlog.md#pln-03) (S1), [ACC-03](backlog.md#acc-03) (S2a), [BKG-02](backlog.md#bkg-02) (S2b), [BKG-06](backlog.md#bkg-06) (S2b), [SET-01](backlog.md#set-01) (S2b), [NFR-05](backlog.md#nfr-05) (S2c), [SET-03](backlog.md#set-03) (S3), [ACC-04](backlog.md#acc-04) (S4), [ADM-01](backlog.md#adm-01) (S4), [OPS-05](backlog.md#ops-05) (S4)
+- **BL Unscheduled backlog** needs: [ACC-02](backlog.md#acc-02) (S2a), [PLN-04](backlog.md#pln-04) (S3)
 
 ## Critical path
 
@@ -152,18 +166,36 @@ flowchart TB
   classDef ext stroke-dasharray: 5 5
 ```
 
-### S2 — Book and pay for a single-operator trip
+### S2a — Accounts and roles
 
 ```mermaid
 flowchart TB
   FND02["FND-02 (S0)<br/>Versioned database migrations"]:::ext
-  FND03["FND-03 (S0)<br/>Automated checks on every pull request"]:::ext
-  NET04["NET-04 (S1)<br/>Store scheduled trips"]:::ext
-  NET05["NET-05 (S1)<br/>Store operator fares"]:::ext
-  PLN05["PLN-05 (S1)<br/>Calculate itinerary fare"]:::ext
   ACC01["ACC-01 · Must<br/>Rider registration"]
   ACC02["ACC-02 · Must<br/>Sign in and sign out"]
   ACC03["ACC-03 · Must<br/>Role-based access control"]
+  NFR01["NFR-01 · Must<br/>Passwords are never stored or logged in plain text"]
+  NFR02["NFR-02 · Must<br/>Authentication required by default"]
+  FND02 --> ACC01
+  NFR01 --> ACC01
+  ACC01 --> ACC02
+  ACC02 --> ACC03
+  FND02 --> NFR01
+  ACC03 --> NFR02
+  classDef ext stroke-dasharray: 5 5
+```
+
+### S2b — Book and pay (mock)
+
+```mermaid
+flowchart TB
+  ACC01["ACC-01 (S2a)<br/>Rider registration"]:::ext
+  ACC02["ACC-02 (S2a)<br/>Sign in and sign out"]:::ext
+  ACC03["ACC-03 (S2a)<br/>Role-based access control"]:::ext
+  FND02["FND-02 (S0)<br/>Versioned database migrations"]:::ext
+  NET04["NET-04 (S1)<br/>Store scheduled trips"]:::ext
+  NET05["NET-05 (S1)<br/>Store operator fares"]:::ext
+  PLN05["PLN-05 (S1)<br/>Calculate itinerary fare"]:::ext
   BKG01["BKG-01 · Must<br/>Review an itinerary before paying"]
   BKG02["BKG-02 · Must<br/>Pay once with the mock payment provider"]
   BKG03["BKG-03 · Must<br/>Record bookings with a fare snapshot"]
@@ -171,16 +203,6 @@ flowchart TB
   BKG05["BKG-05 · Must<br/>Show a ticket after booking"]
   BKG06["BKG-06 · Should<br/>View my trips"]
   SET01["SET-01 · Must<br/>Configurable platform commission"]
-  SET02["SET-02 · Must<br/>Write ledger entries when a booking is confirmed"]
-  NFR01["NFR-01 · Must<br/>Passwords are never stored or logged in plain text"]
-  NFR02["NFR-02 · Must<br/>Authentication required by default"]
-  NFR04["NFR-04 · Must<br/>Booking, payment and ledger commit together"]
-  NFR05["NFR-05 · Must<br/>Append-only ledger"]
-  NFR08["NFR-08 · Must<br/>Test coverage of money logic"]
-  FND02 --> ACC01
-  NFR01 --> ACC01
-  ACC01 --> ACC02
-  ACC02 --> ACC03
   PLN05 --> BKG01
   ACC02 --> BKG01
   SET01 --> BKG01
@@ -194,11 +216,24 @@ flowchart TB
   BKG03 --> BKG06
   ACC03 --> BKG06
   FND02 --> SET01
+  classDef ext stroke-dasharray: 5 5
+```
+
+### S2c — Ledger
+
+```mermaid
+flowchart TB
+  BKG02["BKG-02 (S2b)<br/>Pay once with the mock payment provider"]:::ext
+  BKG03["BKG-03 (S2b)<br/>Record bookings with a fare snapshot"]:::ext
+  FND03["FND-03 (S0)<br/>Automated checks on every pull request"]:::ext
+  SET01["SET-01 (S2b)<br/>Configurable platform commission"]:::ext
+  SET02["SET-02 · Must<br/>Write ledger entries when a booking is confirmed"]
+  NFR04["NFR-04 · Must<br/>Booking, payment and ledger commit together"]
+  NFR05["NFR-05 · Must<br/>Append-only ledger"]
+  NFR08["NFR-08 · Must<br/>Test coverage of money logic"]
   BKG02 --> SET02
   BKG03 --> SET02
   SET01 --> SET02
-  FND02 --> NFR01
-  ACC03 --> NFR02
   SET02 --> NFR04
   SET02 --> NFR05
   FND03 --> NFR08
@@ -210,11 +245,11 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-  BKG02["BKG-02 (S2)<br/>Pay once with the mock payment provider"]:::ext
+  BKG02["BKG-02 (S2b)<br/>Pay once with the mock payment provider"]:::ext
   NET06["NET-06 (S1)<br/>Seeded small-town demo network"]:::ext
   NFR03["NFR-03 (S1)<br/>Money is never stored as floating point"]:::ext
   PLN03["PLN-03 (S1)<br/>Return single-operator itineraries"]:::ext
-  SET02["SET-02 (S2)<br/>Write ledger entries when a booking is confirmed"]:::ext
+  SET02["SET-02 (S2c)<br/>Write ledger entries when a booking is confirmed"]:::ext
   PLN04["PLN-04 · Must<br/>Return itineraries that transfer between operators"]
   BKG07["BKG-07 · Must<br/>Book a multi-operator itinerary in one checkout"]
   SET03["SET-03 · Must<br/>Split a multi-operator fare between operators"]
@@ -237,8 +272,8 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-  ACC03["ACC-03 (S2)<br/>Role-based access control"]:::ext
-  BKG03["BKG-03 (S2)<br/>Record bookings with a fare snapshot"]:::ext
+  ACC03["ACC-03 (S2a)<br/>Role-based access control"]:::ext
+  BKG03["BKG-03 (S2b)<br/>Record bookings with a fare snapshot"]:::ext
   NET01["NET-01 (S1)<br/>Store transit operators"]:::ext
   NET03["NET-03 (S1)<br/>Store operator routes"]:::ext
   NET04["NET-04 (S1)<br/>Store scheduled trips"]:::ext
@@ -273,15 +308,15 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-  ACC03["ACC-03 (S2)<br/>Role-based access control"]:::ext
+  ACC03["ACC-03 (S2a)<br/>Role-based access control"]:::ext
   ACC04["ACC-04 (S4)<br/>Operator staff see only their own operator's data"]:::ext
   ADM01["ADM-01 (S4)<br/>Onboard an operator"]:::ext
-  BKG02["BKG-02 (S2)<br/>Pay once with the mock payment provider"]:::ext
-  BKG06["BKG-06 (S2)<br/>View my trips"]:::ext
-  NFR05["NFR-05 (S2)<br/>Append-only ledger"]:::ext
+  BKG02["BKG-02 (S2b)<br/>Pay once with the mock payment provider"]:::ext
+  BKG06["BKG-06 (S2b)<br/>View my trips"]:::ext
+  NFR05["NFR-05 (S2c)<br/>Append-only ledger"]:::ext
   OPS05["OPS-05 (S4)<br/>Manage fares"]:::ext
   PLN03["PLN-03 (S1)<br/>Return single-operator itineraries"]:::ext
-  SET01["SET-01 (S2)<br/>Configurable platform commission"]:::ext
+  SET01["SET-01 (S2b)<br/>Configurable platform commission"]:::ext
   SET03["SET-03 (S3)<br/>Split a multi-operator fare between operators"]:::ext
   BKG08["BKG-08 · Should<br/>Cancel a booking and get a refund"]
   SET05["SET-05 · Should<br/>Reverse ledger entries on refund"]
@@ -320,7 +355,7 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-  ACC02["ACC-02 (S2)<br/>Sign in and sign out"]:::ext
+  ACC02["ACC-02 (S2a)<br/>Sign in and sign out"]:::ext
   PLN04["PLN-04 (S3)<br/>Return itineraries that transfer between operators"]:::ext
   PLN07["PLN-07 · Could<br/>Show the itinerary on a map"]
   PLN08["PLN-08 · Won't<br/>Walking legs between nearby stops"]
@@ -337,7 +372,9 @@ A dependency-respecting order (every requirement appears after everything it dep
 
 - **S0:** [FND-01](backlog.md#fnd-01) → [FND-02](backlog.md#fnd-02) → [FND-03](backlog.md#fnd-03) → [FND-04](backlog.md#fnd-04)
 - **S1:** [NET-01](backlog.md#net-01) → [NET-02](backlog.md#net-02) → [NET-03](backlog.md#net-03) → [NET-04](backlog.md#net-04) → [NFR-03](backlog.md#nfr-03) → [NET-05](backlog.md#net-05) → [NET-06](backlog.md#net-06) → [NFR-09](backlog.md#nfr-09) → [PLN-01](backlog.md#pln-01) → [NFR-07](backlog.md#nfr-07) → [PLN-02](backlog.md#pln-02) → [PLN-03](backlog.md#pln-03) → [PLN-05](backlog.md#pln-05) → [PLN-06](backlog.md#pln-06)
-- **S2:** [NFR-01](backlog.md#nfr-01) → [ACC-01](backlog.md#acc-01) → [ACC-02](backlog.md#acc-02) → [ACC-03](backlog.md#acc-03) → [BKG-03](backlog.md#bkg-03) → [BKG-06](backlog.md#bkg-06) → [NFR-02](backlog.md#nfr-02) → [SET-01](backlog.md#set-01) → [BKG-01](backlog.md#bkg-01) → [BKG-02](backlog.md#bkg-02) → [BKG-04](backlog.md#bkg-04) → [BKG-05](backlog.md#bkg-05) → [SET-02](backlog.md#set-02) → [NFR-04](backlog.md#nfr-04) → [NFR-05](backlog.md#nfr-05) → [NFR-08](backlog.md#nfr-08)
+- **S2a:** [NFR-01](backlog.md#nfr-01) → [ACC-01](backlog.md#acc-01) → [ACC-02](backlog.md#acc-02) → [ACC-03](backlog.md#acc-03) → [NFR-02](backlog.md#nfr-02)
+- **S2b:** [BKG-03](backlog.md#bkg-03) → [BKG-06](backlog.md#bkg-06) → [SET-01](backlog.md#set-01) → [BKG-01](backlog.md#bkg-01) → [BKG-02](backlog.md#bkg-02) → [BKG-04](backlog.md#bkg-04) → [BKG-05](backlog.md#bkg-05)
+- **S2c:** [SET-02](backlog.md#set-02) → [NFR-04](backlog.md#nfr-04) → [NFR-05](backlog.md#nfr-05) → [NFR-08](backlog.md#nfr-08)
 - **S3:** [PLN-04](backlog.md#pln-04) → [BKG-07](backlog.md#bkg-07) → [NFR-06](backlog.md#nfr-06) → [SET-04](backlog.md#set-04) → [SET-03](backlog.md#set-03)
 - **S4:** [ADM-01](backlog.md#adm-01) → [ACC-04](backlog.md#acc-04) → [OPS-01](backlog.md#ops-01) → [OPS-02](backlog.md#ops-02) → [OPS-03](backlog.md#ops-03) → [OPS-04](backlog.md#ops-04) → [OPS-05](backlog.md#ops-05)
 - **S5:** [ADM-02](backlog.md#adm-02) → [ADM-03](backlog.md#adm-03) → [ADM-04](backlog.md#adm-04) → [SET-05](backlog.md#set-05) → [BKG-08](backlog.md#bkg-08) → [SET-06](backlog.md#set-06) → [SET-07](backlog.md#set-07) → [OPS-06](backlog.md#ops-06) → [SET-08](backlog.md#set-08) → [ADM-05](backlog.md#adm-05)
@@ -365,21 +402,21 @@ A dependency-respecting order (every requirement appears after everything it dep
 | [PLN-06](backlog.md#pln-06) | Explain empty results | S1 | Should | [PLN-03](backlog.md#pln-03) | — |
 | [PLN-07](backlog.md#pln-07) | Show the itinerary on a map | BL | Could | [PLN-04](backlog.md#pln-04) | — |
 | [PLN-08](backlog.md#pln-08) | Walking legs between nearby stops | BL | Won't | [PLN-04](backlog.md#pln-04) | — |
-| [ACC-01](backlog.md#acc-01) | Rider registration | S2 | Must | [FND-02](backlog.md#fnd-02), [NFR-01](backlog.md#nfr-01) | [ACC-02](backlog.md#acc-02), [BKG-03](backlog.md#bkg-03) |
-| [ACC-02](backlog.md#acc-02) | Sign in and sign out | S2 | Must | [ACC-01](backlog.md#acc-01) | [ACC-03](backlog.md#acc-03), [ACC-05](backlog.md#acc-05), [BKG-01](backlog.md#bkg-01) |
-| [ACC-03](backlog.md#acc-03) | Role-based access control | S2 | Must | [ACC-02](backlog.md#acc-02) | [ACC-04](backlog.md#acc-04), [ADM-01](backlog.md#adm-01), [ADM-03](backlog.md#adm-03), [ADM-05](backlog.md#adm-05), [BKG-06](backlog.md#bkg-06), [NFR-02](backlog.md#nfr-02), [SET-06](backlog.md#set-06) |
+| [ACC-01](backlog.md#acc-01) | Rider registration | S2a | Must | [FND-02](backlog.md#fnd-02), [NFR-01](backlog.md#nfr-01) | [ACC-02](backlog.md#acc-02), [BKG-03](backlog.md#bkg-03) |
+| [ACC-02](backlog.md#acc-02) | Sign in and sign out | S2a | Must | [ACC-01](backlog.md#acc-01) | [ACC-03](backlog.md#acc-03), [ACC-05](backlog.md#acc-05), [BKG-01](backlog.md#bkg-01) |
+| [ACC-03](backlog.md#acc-03) | Role-based access control | S2a | Must | [ACC-02](backlog.md#acc-02) | [ACC-04](backlog.md#acc-04), [ADM-01](backlog.md#adm-01), [ADM-03](backlog.md#adm-03), [ADM-05](backlog.md#adm-05), [BKG-06](backlog.md#bkg-06), [NFR-02](backlog.md#nfr-02), [SET-06](backlog.md#set-06) |
 | [ACC-04](backlog.md#acc-04) | Operator staff see only their own operator's data | S4 | Must | [ACC-03](backlog.md#acc-03), [ADM-01](backlog.md#adm-01) | [OPS-01](backlog.md#ops-01), [OPS-02](backlog.md#ops-02), [OPS-03](backlog.md#ops-03), [OPS-05](backlog.md#ops-05), [OPS-06](backlog.md#ops-06) |
 | [ACC-05](backlog.md#acc-05) | Password reset | BL | Could | [ACC-02](backlog.md#acc-02) | — |
-| [BKG-01](backlog.md#bkg-01) | Review an itinerary before paying | S2 | Must | [PLN-05](backlog.md#pln-05), [ACC-02](backlog.md#acc-02), [SET-01](backlog.md#set-01) | [BKG-02](backlog.md#bkg-02) |
-| [BKG-02](backlog.md#bkg-02) | Pay once with the mock payment provider | S2 | Must | [BKG-01](backlog.md#bkg-01), [BKG-03](backlog.md#bkg-03) | [BKG-04](backlog.md#bkg-04), [BKG-05](backlog.md#bkg-05), [BKG-07](backlog.md#bkg-07), [SET-02](backlog.md#set-02), [SET-08](backlog.md#set-08) |
-| [BKG-03](backlog.md#bkg-03) | Record bookings with a fare snapshot | S2 | Must | [NET-04](backlog.md#net-04), [NET-05](backlog.md#net-05), [ACC-01](backlog.md#acc-01) | [BKG-02](backlog.md#bkg-02), [BKG-06](backlog.md#bkg-06), [OPS-05](backlog.md#ops-05), [SET-02](backlog.md#set-02) |
-| [BKG-04](backlog.md#bkg-04) | Never charge twice for the same checkout | S2 | Must | [BKG-02](backlog.md#bkg-02) | — |
-| [BKG-05](backlog.md#bkg-05) | Show a ticket after booking | S2 | Must | [BKG-02](backlog.md#bkg-02) | — |
-| [BKG-06](backlog.md#bkg-06) | View my trips | S2 | Should | [BKG-03](backlog.md#bkg-03), [ACC-03](backlog.md#acc-03) | [BKG-08](backlog.md#bkg-08) |
+| [BKG-01](backlog.md#bkg-01) | Review an itinerary before paying | S2b | Must | [PLN-05](backlog.md#pln-05), [ACC-02](backlog.md#acc-02), [SET-01](backlog.md#set-01) | [BKG-02](backlog.md#bkg-02) |
+| [BKG-02](backlog.md#bkg-02) | Pay once with the mock payment provider | S2b | Must | [BKG-01](backlog.md#bkg-01), [BKG-03](backlog.md#bkg-03) | [BKG-04](backlog.md#bkg-04), [BKG-05](backlog.md#bkg-05), [BKG-07](backlog.md#bkg-07), [SET-02](backlog.md#set-02), [SET-08](backlog.md#set-08) |
+| [BKG-03](backlog.md#bkg-03) | Record bookings with a fare snapshot | S2b | Must | [NET-04](backlog.md#net-04), [NET-05](backlog.md#net-05), [ACC-01](backlog.md#acc-01) | [BKG-02](backlog.md#bkg-02), [BKG-06](backlog.md#bkg-06), [OPS-05](backlog.md#ops-05), [SET-02](backlog.md#set-02) |
+| [BKG-04](backlog.md#bkg-04) | Never charge twice for the same checkout | S2b | Must | [BKG-02](backlog.md#bkg-02) | — |
+| [BKG-05](backlog.md#bkg-05) | Show a ticket after booking | S2b | Must | [BKG-02](backlog.md#bkg-02) | — |
+| [BKG-06](backlog.md#bkg-06) | View my trips | S2b | Should | [BKG-03](backlog.md#bkg-03), [ACC-03](backlog.md#acc-03) | [BKG-08](backlog.md#bkg-08) |
 | [BKG-07](backlog.md#bkg-07) | Book a multi-operator itinerary in one checkout | S3 | Must | [BKG-02](backlog.md#bkg-02), [PLN-04](backlog.md#pln-04) | [SET-03](backlog.md#set-03) |
 | [BKG-08](backlog.md#bkg-08) | Cancel a booking and get a refund | S5 | Should | [BKG-06](backlog.md#bkg-06), [SET-05](backlog.md#set-05) | — |
-| [SET-01](backlog.md#set-01) | Configurable platform commission | S2 | Must | [FND-02](backlog.md#fnd-02) | [ADM-03](backlog.md#adm-03), [BKG-01](backlog.md#bkg-01), [SET-02](backlog.md#set-02) |
-| [SET-02](backlog.md#set-02) | Write ledger entries when a booking is confirmed | S2 | Must | [BKG-02](backlog.md#bkg-02), [BKG-03](backlog.md#bkg-03), [SET-01](backlog.md#set-01) | [NFR-04](backlog.md#nfr-04), [NFR-05](backlog.md#nfr-05), [NFR-08](backlog.md#nfr-08), [SET-03](backlog.md#set-03), [SET-04](backlog.md#set-04) |
+| [SET-01](backlog.md#set-01) | Configurable platform commission | S2b | Must | [FND-02](backlog.md#fnd-02) | [ADM-03](backlog.md#adm-03), [BKG-01](backlog.md#bkg-01), [SET-02](backlog.md#set-02) |
+| [SET-02](backlog.md#set-02) | Write ledger entries when a booking is confirmed | S2c | Must | [BKG-02](backlog.md#bkg-02), [BKG-03](backlog.md#bkg-03), [SET-01](backlog.md#set-01) | [NFR-04](backlog.md#nfr-04), [NFR-05](backlog.md#nfr-05), [NFR-08](backlog.md#nfr-08), [SET-03](backlog.md#set-03), [SET-04](backlog.md#set-04) |
 | [SET-03](backlog.md#set-03) | Split a multi-operator fare between operators | S3 | Must | [SET-02](backlog.md#set-02), [SET-04](backlog.md#set-04), [BKG-07](backlog.md#bkg-07) | [OPS-01](backlog.md#ops-01), [OPS-02](backlog.md#ops-02), [SET-05](backlog.md#set-05), [SET-06](backlog.md#set-06) |
 | [SET-04](backlog.md#set-04) | Exact rounding rule for money | S3 | Must | [SET-02](backlog.md#set-02), [NFR-03](backlog.md#nfr-03) | [SET-03](backlog.md#set-03) |
 | [SET-05](backlog.md#set-05) | Reverse ledger entries on refund | S5 | Should | [SET-03](backlog.md#set-03), [NFR-05](backlog.md#nfr-05) | [BKG-08](backlog.md#bkg-08), [SET-08](backlog.md#set-08) |
@@ -397,14 +434,14 @@ A dependency-respecting order (every requirement appears after everything it dep
 | [ADM-03](backlog.md#adm-03) | Change the commission rate | S5 | Should | [SET-01](backlog.md#set-01), [ACC-03](backlog.md#acc-03) | [ADM-04](backlog.md#adm-04) |
 | [ADM-04](backlog.md#adm-04) | Audit trail of sensitive changes | S5 | Should | [ADM-02](backlog.md#adm-02), [ADM-03](backlog.md#adm-03), [OPS-05](backlog.md#ops-05) | — |
 | [ADM-05](backlog.md#adm-05) | Admin view of reconciliation flags | S5 | Should | [SET-08](backlog.md#set-08), [ACC-03](backlog.md#acc-03) | — |
-| [NFR-01](backlog.md#nfr-01) | Passwords are never stored or logged in plain text | S2 | Must | [FND-02](backlog.md#fnd-02) | [ACC-01](backlog.md#acc-01) |
-| [NFR-02](backlog.md#nfr-02) | Authentication required by default | S2 | Must | [ACC-03](backlog.md#acc-03) | — |
+| [NFR-01](backlog.md#nfr-01) | Passwords are never stored or logged in plain text | S2a | Must | [FND-02](backlog.md#fnd-02) | [ACC-01](backlog.md#acc-01) |
+| [NFR-02](backlog.md#nfr-02) | Authentication required by default | S2a | Must | [ACC-03](backlog.md#acc-03) | — |
 | [NFR-03](backlog.md#nfr-03) | Money is never stored as floating point | S1 | Must | [FND-02](backlog.md#fnd-02) | [NET-05](backlog.md#net-05), [SET-04](backlog.md#set-04) |
-| [NFR-04](backlog.md#nfr-04) | Booking, payment and ledger commit together | S2 | Must | [SET-02](backlog.md#set-02) | — |
-| [NFR-05](backlog.md#nfr-05) | Append-only ledger | S2 | Must | [SET-02](backlog.md#set-02) | [SET-05](backlog.md#set-05) |
+| [NFR-04](backlog.md#nfr-04) | Booking, payment and ledger commit together | S2c | Must | [SET-02](backlog.md#set-02) | — |
+| [NFR-05](backlog.md#nfr-05) | Append-only ledger | S2c | Must | [SET-02](backlog.md#set-02) | [SET-05](backlog.md#set-05) |
 | [NFR-06](backlog.md#nfr-06) | Trip search response time | S3 | Should | [PLN-04](backlog.md#pln-04) | — |
 | [NFR-07](backlog.md#nfr-07) | Accessible rider screens | S1 | Should | [PLN-01](backlog.md#pln-01) | — |
-| [NFR-08](backlog.md#nfr-08) | Test coverage of money logic | S2 | Must | [FND-03](backlog.md#fnd-03), [SET-02](backlog.md#set-02) | — |
+| [NFR-08](backlog.md#nfr-08) | Test coverage of money logic | S2c | Must | [FND-03](backlog.md#fnd-03), [SET-02](backlog.md#set-02) | — |
 | [NFR-09](backlog.md#nfr-09) | Consistent, safe error responses | S1 | Should | [FND-01](backlog.md#fnd-01) | — |
 
 **No dependencies (start points):** FND-01  

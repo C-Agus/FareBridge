@@ -1,4 +1,4 @@
-# Requirements elicitation — pass 1
+# Requirements elicitation — passes 1 and 2
 
 This document records the context behind the backlog: the problem, who the stakeholders are, how
 things work today versus with the platform, what is in and out of scope, the assumptions made,
@@ -48,7 +48,7 @@ understand the **business processes**, then derive the **initial requirements**.
 | **Rider** | Find a trip across providers, pay once, trust the price | PLN, BKG, ACC epics |
 | **Operator** (owner and staff) | More riders; be paid correctly and on time; control their own routes and fares | OPS, SET, NET epics |
 | **Platform admin** | Onboard operators, keep the money correct, handle exceptions | ADM, SET epics |
-| **Product owner** | A viable, demoable product this term, built on the chosen stack | FND epic, constraints |
+| **Product owner** | A viable, demoable product, built on the chosen stack | FND epic, constraints, portfolio goal G1 |
 | **Payment provider** (external system) | Receives charge and refund requests | Mocked this term (BKG-02, BKG-08) |
 | **Transit agency or city** (future) | Better access to services; possible licensing customer | Out of scope this term |
 
@@ -104,8 +104,14 @@ payment per itinerary (mock payment provider); ledger, revenue split, settlement
 |---|---|
 | C1 | Stack: React with TypeScript, Java with Spring Boot, PostgreSQL (FND-01) |
 | C2 | Built by one developer supervising AI-generated code; every change is reviewed by a person (FND-04) |
-| C3 | The MVP (slices S0–S3) has to be demoable within the Fall 2026 term |
+| C3 | *Retired in pass 2 (D9), replaced by goal G1.* Was: the MVP (slices S0–S3) has to be demoable within the Fall 2026 term |
 | C4 | Runs locally with Docker on Windows, macOS or Linux (FND-01) |
+
+### Portfolio goal
+
+| # | Goal |
+|---|---|
+| G1 | Deliver the MVP (slices S0–S3) as a public portfolio project that anyone can run locally and demo end to end, built through a visible AI-assisted, human-reviewed workflow. It has no fixed deadline. |
 
 ### Open questions
 
@@ -154,12 +160,17 @@ times and prices are placeholders.
 | **MoSCoW** | Prioritisation into Must, Should, Could and Won't (this term). |
 | **Acceptance criterion** | A Given/When/Then check that must pass for a requirement to count as done. |
 
-## 10. Elicitation metrics (baseline)
+## 10. Elicitation metrics
 
-The course tracks how requirements change over time. Pass 1 is the baseline:
+These track how requirements change over time. Pass 1 is the baseline.
 
-- **Requirements velocity:** 59 new requirements in pass 1.
-- **Requirements volatility:** 0 (no earlier pass to change from).
+| Pass | Date | Velocity (new requirements) | Volatility (changed requirements) | Total |
+|---|---|---|---|---|
+| 1 | 2026-10-09 | 59 | 0 (no earlier pass to change from) | 59 |
+| 2 | 2026-12-21 | 0 | 16 re-sliced (S2 → S2a/S2b/S2c); no change to their text, priority or dependencies | 59 |
+
+Pass 2 also retired constraint C3 and added goal G1. Neither is a backlog requirement, so they
+aren't counted above. The reasons are in [decisions.md](decisions.md) (D9).
 
 Later passes should record how many requirements were added and changed. Falling velocity and low
 volatility are the signal that requirements are stable enough to design and build against.

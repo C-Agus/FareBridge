@@ -1,4 +1,4 @@
-# Product backlog — elicitation pass 1
+# Product backlog — elicitation pass 2
 #
 # Single source of truth for the backlog. docs/backlog.md, docs/dependencies.md
 # and backlog/backlog.csv are generated from this file by tools/build_backlog.py.
@@ -6,8 +6,8 @@
 
 meta:
   project: FareBridge
-  pass: 1
-  date: 2026-10-09
+  pass: 2
+  date: 2026-12-21
   product_owner: Agustin Camus
 
 # Thin slices: each one is a demoable, end-to-end increment (React UI -> Spring Boot API -> Postgres).
@@ -21,14 +21,22 @@ slices:
     name: Find a trip
     goal: A guest searches a seeded small-town network and sees single-operator itineraries with fares.
     depends_on: [S0]
-  - id: S2
-    name: Book and pay for a single-operator trip
-    goal: A signed-in rider books one leg, pays once (mock), gets a ticket, and the ledger records the operator's share and the platform fee.
+  - id: S2a
+    name: Accounts and roles
+    goal: Riders register and sign in; roles are enforced.
     depends_on: [S1]
+  - id: S2b
+    name: Book and pay (mock)
+    goal: A signed-in rider reviews an itinerary, pays once (mock) and gets a ticket; the fare snapshot is stored.
+    depends_on: [S2a]
+  - id: S2c
+    name: Ledger
+    goal: Confirmed bookings write the operator shares and the platform fee atomically.
+    depends_on: [S2b]
   - id: S3
     name: Multi-operator trip with revenue split
     goal: A rider books a trip that transfers between operators in one payment, and the fare is split per operator in the ledger. Completes the MVP.
-    depends_on: [S2]
+    depends_on: [S2c]
   - id: S4
     name: Operator self-service
     goal: Operator staff sign in, maintain their own routes, schedules and fares, and see their earnings.
@@ -395,7 +403,7 @@ requirements:
     title: Rider registration
     type: Functional
     epic: ACC
-    slice: S2
+    slice: S2a
     priority: Must
     actor: Rider
     source: Rider
@@ -414,7 +422,7 @@ requirements:
     title: Sign in and sign out
     type: Functional
     epic: ACC
-    slice: S2
+    slice: S2a
     priority: Must
     actor: Rider, Operator staff, Platform admin
     source: Rider
@@ -432,7 +440,7 @@ requirements:
     title: Role-based access control
     type: Functional
     epic: ACC
-    slice: S2
+    slice: S2a
     priority: Must
     actor: System
     source: Product owner
@@ -487,7 +495,7 @@ requirements:
     title: Review an itinerary before paying
     type: Functional
     epic: BKG
-    slice: S2
+    slice: S2b
     priority: Must
     actor: Rider
     source: Rider
@@ -505,7 +513,7 @@ requirements:
     title: Pay once with the mock payment provider
     type: Functional
     epic: BKG
-    slice: S2
+    slice: S2b
     priority: Must
     actor: Rider
     source: Rider
@@ -523,7 +531,7 @@ requirements:
     title: Record bookings with a fare snapshot
     type: Functional
     epic: BKG
-    slice: S2
+    slice: S2b
     priority: Must
     actor: System
     source: Operator
@@ -541,7 +549,7 @@ requirements:
     title: Never charge twice for the same checkout
     type: Functional
     epic: BKG
-    slice: S2
+    slice: S2b
     priority: Must
     actor: System
     source: Rider
@@ -558,7 +566,7 @@ requirements:
     title: Show a ticket after booking
     type: Functional
     epic: BKG
-    slice: S2
+    slice: S2b
     priority: Must
     actor: Rider
     source: Rider
@@ -575,7 +583,7 @@ requirements:
     title: View my trips
     type: Functional
     epic: BKG
-    slice: S2
+    slice: S2b
     priority: Should
     actor: Rider
     source: Rider
@@ -628,7 +636,7 @@ requirements:
     title: Configurable platform commission
     type: Functional
     epic: SET
-    slice: S2
+    slice: S2b
     priority: Must
     actor: System
     source: Product owner
@@ -645,7 +653,7 @@ requirements:
     title: Write ledger entries when a booking is confirmed
     type: Functional
     epic: SET
-    slice: S2
+    slice: S2c
     priority: Must
     actor: System
     source: Operator
@@ -967,7 +975,7 @@ requirements:
     type: Non-functional
     category: Security
     epic: NFR
-    slice: S2
+    slice: S2a
     priority: Must
     actor: System
     source: Rider
@@ -986,7 +994,7 @@ requirements:
     type: Non-functional
     category: Security
     epic: NFR
-    slice: S2
+    slice: S2a
     priority: Must
     actor: System
     source: Product owner
@@ -1023,7 +1031,7 @@ requirements:
     type: Non-functional
     category: Data integrity
     epic: NFR
-    slice: S2
+    slice: S2c
     priority: Must
     actor: System
     source: Operator
@@ -1041,7 +1049,7 @@ requirements:
     type: Non-functional
     category: Data integrity
     epic: NFR
-    slice: S2
+    slice: S2c
     priority: Must
     actor: System
     source: Operator
@@ -1097,7 +1105,7 @@ requirements:
     type: Non-functional
     category: Maintainability
     epic: NFR
-    slice: S2
+    slice: S2c
     priority: Must
     actor: Developer
     source: Product owner

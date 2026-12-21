@@ -77,3 +77,25 @@ private, unchanged archive, and this repository starts from its backlog, documen
 wireframes. **Consequence:** constraint C3 (MVP demoable within the Fall 2026 term) no longer
 applies and will be retired through a change request.
 
+## D9 — Split slice S2 into three, and replace constraint C3 with a portfolio goal
+
+*2026-12-21.* **Decided:** slice S2 (16 requirements) becomes three slices, built in this order:
+
+| Slice | Requirements |
+|---|---|
+| **S2a** Accounts and roles | NFR-01, ACC-01, ACC-02, ACC-03, NFR-02 |
+| **S2b** Book and pay (mock) | BKG-03, SET-01, BKG-01, BKG-02, BKG-04, BKG-05, BKG-06 |
+| **S2c** Ledger | SET-02, NFR-04, NFR-05, NFR-08 |
+
+S3 now depends on S2c, and the MVP is still S0–S3. Only the slice of each requirement changes, not
+its text, priority or dependencies. Constraint C3 (MVP demoable within the Fall 2026 term) is
+retired and replaced by portfolio goal G1 in [elicitation.md](elicitation.md).
+
+**Why:** authentication, checkout and the ledger are the parts where a mistake costs most.
+Separate slices keep pull requests small and let each part be reviewed on its own, so errors are
+less likely to slip through. C3 was a course deadline, and the course has ended (D8).
+**Cost:** between S2b and S2c, confirmed bookings have no ledger entries. To limit that, S2c is
+built right after S2b, and it moves booking confirmation into the single transaction that NFR-04
+requires. The CI coverage gate for money logic (NFR-08) also arrives in S2c, so the commission code
+in S2b (SET-01, BKG-01) needs its coverage checked in review. S2c has no UI requirements of its own,
+an exception to D2: it is exercised through the S2b checkout.
