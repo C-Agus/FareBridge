@@ -24,7 +24,7 @@ describe('FND-01, criterion 2: the home page shows the health the API reports', 
     fetchMock.mockResolvedValue(Response.json({ status }, { status: code }))
     render(<App />)
     expect(await screen.findByText(`API status: ${status}`)).toBeTruthy()
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/health')
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/deliberately/wrong')
   })
 })
 

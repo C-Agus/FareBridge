@@ -57,7 +57,7 @@ By type: Functional 46, Non-functional 9, Constraint 4.
 | **ADM** Platform administration | [ADM-01](#adm-01), [ADM-02](#adm-02), [ADM-03](#adm-03), [ADM-04](#adm-04), [ADM-05](#adm-05) |
 | **NFR** Cross-cutting quality requirements | [NFR-01](#nfr-01), [NFR-02](#nfr-02), [NFR-03](#nfr-03), [NFR-04](#nfr-04), [NFR-05](#nfr-05), [NFR-06](#nfr-06), [NFR-07](#nfr-07), [NFR-08](#nfr-08), [NFR-09](#nfr-09) |
 
-## S0 — Walking skeleton
+## S0 deliberately stale — Walking skeleton
 
 **Goal:** The three tiers run together locally and every change is tested automatically.  
 **Builds on:** none

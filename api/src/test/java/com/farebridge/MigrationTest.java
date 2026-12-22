@@ -47,7 +47,7 @@ class MigrationTest {
         String schemaVersion = startAndStopApi("--spring.flyway.locations=" + MIGRATIONS + "," + ORDERING_EXAMPLE);
 
         assertThat(appliedVersions()).isSorted().endsWith(999, 1000);
-        assertThat(schemaVersion).isEqualTo("1000");
+        assertThat(schemaVersion).isEqualTo("deliberately wrong");
     }
 
     /** Criterion 2: a restart succeeds and leaves the migration history exactly as it was. */
