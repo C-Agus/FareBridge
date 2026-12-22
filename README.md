@@ -5,7 +5,8 @@ whole trip, and splits the fare among the operators whose services the rider use
 append-only ledger that reconciles to the cent.
 
 **Status:** requirements and design are done (59 requirements in thin, end-to-end slices).
-Implementation is starting with slice S0. Built with an AI coding agent (Claude) under human
+Implementation has started with slice S0: the three tiers run together locally and the API applies
+its database migrations. No product features yet. Built with an AI coding agent (Claude) under human
 review: every change is an issue, a branch and a pull request that the owner reviews and merges.
 
 **Origin:** FareBridge began as a CEN4020 Software Engineering project at Florida State University
@@ -19,7 +20,39 @@ shuttle, a demand-response van — each with its own schedule, app and ticket. A
 of them means planning the transfer by hand and paying twice. This platform puts them in one place:
 search once, pay once, and let the platform pay each operator its share.
 
-## Planned stack
+## Run locally
+
+You need Docker (Docker Desktop on Windows or macOS). From the repository root, on any system:
+
+```bash
+docker compose up --build
+```
+
+Then open <http://localhost:3000>. The page shows **API status: UP**. If you open it while the API is
+still starting, it says that the API is unavailable; reload after a few seconds.
+
+| Address | What |
+|---|---|
+| <http://localhost:3000> | Web client |
+| <http://localhost:8080/api/health> | API health |
+| `localhost:5432` | PostgreSQL (database, user and password: `farebridge`) |
+
+Stop with `Ctrl+C`. `docker compose down` removes the containers and keeps the data; add `--volumes` to
+delete the data too. If a port is taken, copy `.env.example` to `.env` and change it there.
+
+### Tests
+
+| What | Command | Needs |
+|---|---|---|
+| Whole stack | `python tools/smoke_test.py` (`python3` on some Linux systems) | Docker, Python 3.9+ |
+| API | `docker compose up -d --wait db`, then in `api/`: `./mvnw verify` (Windows: `.\mvnw.cmd verify`) | Docker, JDK 21 |
+| Client | in `client/`: `npm ci`, `npm test`, `npm run build` | Node 22.22+ or 24.15+ |
+
+The API tests create their own temporary databases and never touch the development one. If you changed
+`DB_PORT` or `DB_PASSWORD`, set `TEST_DB_SERVER` (such as `jdbc:postgresql://localhost:5433/`) or
+`DB_PASSWORD` in your shell for them.
+
+## Stack
 
 | Tier | Technology | Responsibility |
 |---|---|---|
@@ -56,6 +89,11 @@ Given/When/Then acceptance criteria that will become automated tests.
 
 | Path | Contents |
 |---|---|
+| [`client/`](client/) | Web client: React + TypeScript, built with Vite, served by nginx |
+| [`api/`](api/) | REST API: Java 21 + Spring Boot, built with Maven |
+| [`api/src/main/resources/db/migration/`](api/src/main/resources/db/migration/) | Database migrations (Flyway) |
+| [`docker-compose.yml`](docker-compose.yml) | Runs the client, API and PostgreSQL together |
+| [`tools/smoke_test.py`](tools/smoke_test.py) | Starts the whole stack in Docker and checks it |
 | [`docs/backlog.md`](docs/backlog.md) | The backlog: every requirement with its metadata, grouped by slice |
 | [`docs/dependencies.md`](docs/dependencies.md) | Dependency graphs between slices and between requirements, critical path, build order |
 | [`docs/elicitation.md`](docs/elicitation.md) | Problem, stakeholders, business processes, scope, assumptions, open questions, glossary |

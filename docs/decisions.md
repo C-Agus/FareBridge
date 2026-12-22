@@ -99,3 +99,25 @@ built right after S2b, and it moves booking confirmation into the single transac
 requires. The CI coverage gate for money logic (NFR-08) also arrives in S2c, so the commission code
 in S2b (SET-01, BKG-01) needs its coverage checked in review. S2c has no UI requirements of its own,
 an exception to D2: it is exercised through the S2b checkout.
+
+## D10 — Repository layout and local stack
+
+*2026-12-21.* **Decided:** the client lives in `client/` and the API in `api/`, both at the repository
+root, and `docker compose up --build` starts them with PostgreSQL (FND-01). The API uses Java 21 and
+Maven. The client is built with Vite and served by nginx, which also forwards `/api` to the API.
+The health check is Spring Boot's own, moved to `/api/health`. **Why:** with one address for the page
+and the API, the browser needs no cross-origin (CORS) rules, which also keeps sign-in simpler later.
+nginx looks the API up on each request, so the page still loads and says so when the API is down.
+**Cost:** the image build skips the API tests, because they need a database; they run separately.
+
+## D11 — Flyway migrations written in plain SQL
+
+*2026-12-21.* **Decided:** Flyway applies the scripts in `api/src/main/resources/db/migration` when the
+API starts (FND-02). A merged migration is never edited; a change is a new, higher-numbered script.
+**Why:** the schema is reviewed as the exact SQL that runs, and PostgreSQL features the ledger will
+rely on, such as constraints and permissions, are written directly instead of generated from Java
+classes. Flyway stores a checksum of each applied script and stops the API if one was changed
+afterwards, so every database has the same history. **Cost:** the free edition has no automatic undo,
+so a mistake is fixed by a new migration. The API also connects as the owner of the schema for now.
+Making the ledger append-only for the app's own database user (NFR-05, slice S2c) will need a
+separate, less privileged user, because an owner can always give itself permissions back.
