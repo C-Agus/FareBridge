@@ -121,3 +121,17 @@ afterwards, so every database has the same history. **Cost:** the free edition h
 so a mistake is fixed by a new migration. The API also connects as the owner of the schema for now.
 Making the ledger append-only for the app's own database user (NFR-05, slice S2c) will need a
 separate, less privileged user, because an owner can always give itself permissions back.
+
+## D12 — CI checks and the pull request process
+
+*2026-12-22.* **Decided:** GitHub Actions runs four separate jobs on pull requests to `main` and on
+pushes to it (FND-03): `api`, `client`, `backlog` (the backlog is valid and its generated documents
+are current) and `smoke` (the whole stack starts in Docker). The `protect main` ruleset
+requires all four. The process is written down in [CONTRIBUTING.md](../CONTRIBUTING.md) with a
+pull request template (FND-04). **Why:** separate jobs run in parallel and show at once what broke.
+The smoke test catches faults between the tiers, such as a broken image or proxy rule, that neither
+test suite can see. The client is linted with Oxlint because typescript-eslint does not support
+TypeScript 7 yet. **Cost:** the PostgreSQL version is set in both `ci.yml` and `docker-compose.yml`.
+CI runs on Linux only, so Windows and macOS are checked by hand. Pull requests are opened under the
+owner's account, which GitHub does not let approve them, so the owner's merge is the recorded
+approval. The label and the link to a prompt or decision are checked in review, not by CI.
