@@ -126,8 +126,8 @@ separate, less privileged user, because an owner can always give itself permissi
 
 *2026-12-22.* **Decided:** GitHub Actions runs four separate jobs on pull requests to `main` and on
 pushes to it (FND-03): `api`, `client`, `backlog` (the backlog is valid and its generated documents
-are current) and `smoke` (the whole stack starts in Docker). All four are to be required by the
-`protect main` ruleset. The process is written down in [CONTRIBUTING.md](../CONTRIBUTING.md) with a
+are current) and `smoke` (the whole stack starts in Docker). The `protect main` ruleset
+requires all four. The process is written down in [CONTRIBUTING.md](../CONTRIBUTING.md) with a
 pull request template (FND-04). **Why:** separate jobs run in parallel and show at once what broke.
 The smoke test catches faults between the tiers, such as a broken image or proxy rule, that neither
 test suite can see. The client is linted with Oxlint because typescript-eslint does not support

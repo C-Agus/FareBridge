@@ -15,7 +15,7 @@ gets from idea to `main` (FND-04). The reasons are in [D7](docs/decisions.md) an
    by an AI agent also carries the `ai-generated` label and links to the prompt or the
    [decision record](docs/decisions.md) behind it.
 6. **Checks.** [CI](.github/workflows/ci.yml) runs four jobs: `api`, `client`, `backlog` and `smoke`.
-   They are to be required by the ruleset, so a failing one blocks the merge.
+   The ruleset requires all four, so a failing one blocks the merge.
 7. **Review and merge.** The owner reads every pull request and is the only one who merges. The agent
    opens pull requests under the owner's GitHub account, and GitHub doesn't let an account approve
    its own pull request, so the owner's merge is the recorded approval.
