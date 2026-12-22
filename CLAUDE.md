@@ -13,11 +13,11 @@ the owner (`C-Agus`) decides scope, reviews every PR and merges.
 - `api/`: Java 21 + Spring Boot REST API, built with Maven (`./mvnw`)
 - PostgreSQL 17, with Flyway migrations applied on API startup (FND-02)
 - Whole stack runs locally with `docker compose up --build` (FND-01)
-- GitHub Actions on every PR builds both tiers, runs all tests and starts the whole stack in Docker (FND-03)
+- GitHub Actions runs four jobs on every PR and on `main`: `api`, `client`, `backlog`, `smoke` (FND-03)
 
 ## Current state
-Slice S0 in progress: the local stack (FND-01), migrations (FND-02) and PR checks (FND-03) are in place;
-no product features yet. Next: FND-04. Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5
+Slice S0 is done: local stack (FND-01), migrations (FND-02), CI (FND-03) and the PR process (FND-04).
+No product features yet. Next: slice S1. Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5
 (S2 was split in D9); MVP = S0 through S3. Build S2c right after S2b: until S2c lands, confirmed
 bookings have no ledger entries.
 
@@ -28,7 +28,8 @@ bookings have no ledger entries.
 | `api/src/main/resources/db/migration/` | Flyway migrations, `V<n>__<name>.sql`. **Never edit a merged one**; add the next number |
 | `docker-compose.yml` | Local stack: `web` (3000), `api` (8080), `db` (5432) |
 | `tools/smoke_test.py` | Starts the stack in Docker and checks it end to end |
-| `.github/workflows/checks.yml` | PR checks. Its job names are required checks in the `protect main` ruleset, so don't rename them |
+| `.github/workflows/ci.yml` | CI. Its job names are required checks in the `protect main` ruleset, so don't rename them |
+| `CONTRIBUTING.md`, `.github/pull_request_template.md` | The PR process and the headings every PR body uses |
 | `backlog/requirements.yaml` | **Single source of truth** for requirements (IDs like `SET-04`) |
 | `tools/build_backlog.py` | Validates the YAML and generates the docs and CSV |
 | `docs/backlog.md`, `docs/dependencies.md`, `backlog/backlog.csv` | **Generated. Never hand-edit** |
@@ -40,7 +41,7 @@ bookings have no ledger entries.
 ## Tests
 ```bash
 docker compose up -d --wait db && (cd api && ./mvnw verify)     # API, against real PostgreSQL
-(cd client && npm ci && npm test && npm run build)              # client tests, type check, build
+(cd client && npm ci && npm run lint && npm run typecheck && npm test && npm run build)
 python tools/smoke_test.py                                      # whole stack in Docker
 ```
 API tests that need a database use `TestDatabase`, which creates a temporary one.

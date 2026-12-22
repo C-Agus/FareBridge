@@ -122,13 +122,16 @@ so a mistake is fixed by a new migration. The API also connects as the owner of 
 Making the ledger append-only for the app's own database user (NFR-05, slice S2c) will need a
 separate, less privileged user, because an owner can always give itself permissions back.
 
-## D12 — Three required checks on every pull request
+## D12 — CI checks and the pull request process
 
-*2026-12-22.* **Decided:** GitHub Actions runs three separate jobs on each pull request (FND-03): the
-client build and tests, the API build and tests, and the smoke test, which starts the whole stack in
-Docker. All three are to be required by the `protect main` ruleset, so a failing one blocks the merge.
-**Why:** separate jobs run in parallel and show at once which tier broke. The API tests use the
-database from `docker-compose.yml`, so tests and app run on the same PostgreSQL version. The smoke
-test catches faults between the tiers, such as a broken image or proxy rule, that neither test suite
-can see. **Cost:** the smoke test rebuilds both images, which makes it the slowest check. The checks
-run on Linux only, so Windows and macOS are checked by hand.
+*2026-12-22.* **Decided:** GitHub Actions runs four separate jobs on pull requests to `main` and on
+pushes to it (FND-03): `api`, `client`, `backlog` (the backlog is valid and its generated documents
+are current) and `smoke` (the whole stack starts in Docker). All four are to be required by the
+`protect main` ruleset. The process is written down in [CONTRIBUTING.md](../CONTRIBUTING.md) with a
+pull request template (FND-04). **Why:** separate jobs run in parallel and show at once what broke.
+The smoke test catches faults between the tiers, such as a broken image or proxy rule, that neither
+test suite can see. The client is linted with Oxlint because typescript-eslint does not support
+TypeScript 7 yet. **Cost:** the PostgreSQL version is set in both `ci.yml` and `docker-compose.yml`.
+CI runs on Linux only, so Windows and macOS are checked by hand. Pull requests are opened under the
+owner's account, which GitHub does not let approve them, so the owner's merge is the recorded
+approval. The label and the link to a prompt or decision are checked in review, not by CI.
