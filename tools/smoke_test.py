@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -26,6 +27,20 @@ ENV = {**os.environ, "WEB_PORT": "13000", "API_PORT": "18080", "DB_PORT": "15432
 
 def compose(*args: str, check: bool = True) -> None:
     subprocess.run(["docker", "compose", "-p", "farebridge-smoke", *args], cwd=ROOT, env=ENV, check=check)
+
+
+def docker_problem() -> str | None:
+    """Why Docker can't be used on this machine, or None if it can."""
+    if shutil.which("docker") is None:
+        return "Docker is not installed, or not on the PATH. See https://docs.docker.com/get-started/get-docker/"
+    for command, meaning in (
+        (["docker", "compose", "version"], "The Docker Compose plugin is missing"),
+        (["docker", "info"], "Docker is installed, but it isn't running or you don't have permission to use it"),
+    ):
+        result = subprocess.run(command, capture_output=True, text=True)
+        if result.returncode != 0:
+            return f"{meaning}:\n{result.stderr.strip()}"
+    return None
 
 
 def get(path: str) -> tuple[int, str]:
@@ -65,6 +80,9 @@ def expect(what: str, path: str, ok, seconds: int) -> None:
 
 
 def main() -> int:
+    if problem := docker_problem():
+        print(f"Nothing was tested. {problem}", file=sys.stderr)
+        return 1
     try:
         compose("up", "--build", "--detach")
         expect("FND-01.1  database, API and web client start with one command", "/api/health", is_up, 120)
