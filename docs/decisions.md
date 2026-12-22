@@ -121,3 +121,14 @@ afterwards, so every database has the same history. **Cost:** the free edition h
 so a mistake is fixed by a new migration. The API also connects as the owner of the schema for now.
 Making the ledger append-only for the app's own database user (NFR-05, slice S2c) will need a
 separate, less privileged user, because an owner can always give itself permissions back.
+
+## D12 — Three required checks on every pull request
+
+*2026-12-22.* **Decided:** GitHub Actions runs three separate jobs on each pull request (FND-03): the
+client build and tests, the API build and tests, and the smoke test, which starts the whole stack in
+Docker. All three are to be required by the `protect main` ruleset, so a failing one blocks the merge.
+**Why:** separate jobs run in parallel and show at once which tier broke. The API tests use the
+database from `docker-compose.yml`, so tests and app run on the same PostgreSQL version. The smoke
+test catches faults between the tiers, such as a broken image or proxy rule, that neither test suite
+can see. **Cost:** the smoke test rebuilds both images, which makes it the slowest check. The checks
+run on Linux only, so Windows and macOS are checked by hand.

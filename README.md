@@ -42,6 +42,8 @@ delete the data too. If a port is taken, copy `.env.example` to `.env` and chang
 
 ### Tests
 
+Every pull request runs all of these in [GitHub Actions](.github/workflows/checks.yml). To run them yourself:
+
 | What | Command | Needs |
 |---|---|---|
 | Whole stack | `python tools/smoke_test.py` (`python3` on some Linux systems) | Docker, Python 3.9+ |
