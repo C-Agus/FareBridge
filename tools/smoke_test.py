@@ -103,6 +103,8 @@ def main() -> int:
         print(f"Nothing was tested. {problem}", file=sys.stderr)
         return 1
     try:
+        # An interrupted run leaves its database behind, already seeded.
+        compose("down", "--volumes")
         compose("up", "--build", "--detach")
         expect("FND-01.1  database, API and web client start with one command", "/api/health", is_up, 120)
         expect("FND-01.2  the home page and its script are served", "/", is_home_page, 10)

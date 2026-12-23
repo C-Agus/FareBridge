@@ -7,9 +7,9 @@ append-only ledger that reconciles to the cent.
 **Status:** requirements and design are done (59 requirements in thin, end-to-end slices).
 Slice S0 is done: the three tiers run together locally, the API applies its database migrations, and
 CI checks every pull request. Slice S1 is in progress: the API stores operators, stops, routes,
-scheduled trips and fares, and loads a [demo town](#demo-town), with no screens or endpoints for them yet. Built with an AI coding agent
-(Claude) under human review: every change is an issue, a branch and a pull request that the owner
-reviews and merges (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+scheduled trips and fares, and loads a [demo town](#demo-town), with no screens or endpoints for them
+yet. Built with an AI coding agent (Claude) under human review: every change is an issue, a branch and
+a pull request that the owner reviews and merges (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 **Origin:** FareBridge began as a CEN4020 Software Engineering project at Florida State University
 (Fall 2026), where the requirements backlog in this repository was produced. It continues here as
@@ -44,9 +44,10 @@ delete the data too. If a port is taken, copy `.env.example` to `.env` and chang
 
 ### Demo town
 
-`docker compose up` loads Willowbend, a small fictional town, so there is something to search. The demo trip
-is **Home to Clinic**. No operator runs the whole way, so it needs a transfer: for example the bus from Home
-at 9:05, reaching Transfer Stop at 9:20, then the shuttle at 9:26, reaching the clinic at 9:39, for $3.50.
+`docker compose up` loads Willowbend, a small fictional town, for the trip search to use once it
+exists. The demo trip is **Home to Clinic**. No operator runs the whole way, so it needs a transfer: for
+example the bus from Home at 9:05, reaching Transfer Stop at 9:20, then the shuttle at 9:26, reaching
+the clinic at 9:39, for $3.50.
 
 | Operator | Mode | Route (both directions) | Fare per leg | Departures, Monday to Friday | Departures, weekends |
 |---|---|---|---|---|---|

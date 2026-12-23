@@ -5,6 +5,7 @@ import static com.farebridge.network.TransportMode.SHUTTLE;
 import static com.farebridge.network.TransportMode.VAN;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.farebridge.money.Money;
 import java.time.DayOfWeek;
@@ -28,6 +29,9 @@ class DemoNetworkTest extends NetworkTest {
     /** PLN-04's default. */
     private static final int MINUTES_TO_CHANGE = 3;
 
+    /** Not a rule of the planner. Without it, a bus at 7:05 and a shuttle at 22:26 would count as a connection. */
+    private static final int LONGEST_WAIT = 15;
+
     private static final List<String> TABLES = List.of(
             "operators", "operator_modes", "stops", "routes", "route_stops", "scheduled_trips", "stop_times",
             "operator_fares");
@@ -41,6 +45,8 @@ class DemoNetworkTest extends NetworkTest {
         load();
 
         assertThat(rowsIn("operators")).isEqualTo(3);
+        // The other tests find stops by name.
+        assertThat(jdbc.sql("SELECT name FROM stops").query(String.class).list()).doesNotHaveDuplicates();
         assertThat(jdbc.sql("""
                         SELECT s.name
                         FROM stops s
@@ -82,24 +88,29 @@ class DemoNetworkTest extends NetworkTest {
         }
     }
 
-    /** NET-06: from 7:05 to 21:05, a trip to the clinic leaves at least once an hour. */
+    /** NET-06: a trip with a short transfer leaves at least once an hour, in both directions. */
     @Test
     void homeToClinicRunsFromEarlyMorningToLateEvening() {
         load();
 
         for (DayOfWeek day : DayOfWeek.values()) {
-            List<Integer> departures = connections("Home", "Clinic", day).stream()
-                    .map(connection -> connection.first().departure())
-                    .distinct()
-                    .sorted()
-                    .toList();
-
-            assertThat(departures.getFirst()).as("%s", day).isLessThanOrEqualTo(at(7, 5));
-            assertThat(departures.getLast()).as("%s", day).isGreaterThanOrEqualTo(at(21, 5));
-            for (int i = 1; i < departures.size(); i++) {
-                assertThat(departures.get(i) - departures.get(i - 1)).as("%s", day).isLessThanOrEqualTo(60);
-            }
+            assertLeavesHourly("Home", "Clinic", day, at(7, 5), at(21, 5));
+            assertLeavesHourly("Clinic", "Home", day, at(7, 45), at(21, 45));
         }
+    }
+
+    /** NET-06: the fares in the README, already in force when the demo town was added. */
+    @Test
+    void everyOperatorHasAFareInForce() {
+        load();
+
+        LocalDate added = LocalDate.of(2026, 12, 23);
+        assertThat(allOperators())
+                .extracting(Operator::name, operator -> fares.findInForce(operator.id(), added).orElseThrow().amount())
+                .containsExactlyInAnyOrder(
+                        tuple("Willowbend Bus", Money.usd(200)),
+                        tuple("Pebble Shuttle", Money.usd(150)),
+                        tuple("Lantern Van", Money.usd(125)));
     }
 
     /** NET-06. */
@@ -187,18 +198,37 @@ class DemoNetworkTest extends NetworkTest {
 
     private record Connection(Leg first, Leg second) {}
 
+    private void assertLeavesHourly(String from, String to, DayOfWeek day, int firstBy, int lastFrom) {
+        List<Integer> departures = connections(from, to, day).stream()
+                .map(connection -> connection.first().departure())
+                .distinct()
+                .sorted()
+                .toList();
+
+        assertThat(departures).as("%s to %s, %s", from, to, day).isNotEmpty();
+        assertThat(departures.getFirst()).as("%s to %s, %s", from, to, day).isLessThanOrEqualTo(firstBy);
+        assertThat(departures.getLast()).as("%s to %s, %s", from, to, day).isGreaterThanOrEqualTo(lastFrom);
+        for (int i = 1; i < departures.size(); i++) {
+            assertThat(departures.get(i) - departures.get(i - 1))
+                    .as("%s to %s, %s", from, to, day)
+                    .isLessThanOrEqualTo(60);
+        }
+    }
+
     private void load() {
         demoNetwork.run(null);
     }
 
-    /** Pairs of legs that change between operators at a shared stop, with enough time to change. */
+    /** Pairs of legs that change between operators at a shared stop, with enough time to change but no long wait. */
     private List<Connection> connections(String from, String to, DayOfWeek day) {
         List<Connection> found = new ArrayList<>();
         for (String sharedStop : jdbc.sql("SELECT name FROM stops").query(String.class).list()) {
             for (Leg first : legs(from, sharedStop, day)) {
                 for (Leg second : legs(sharedStop, to, day)) {
+                    int wait = second.departure() - first.arrival();
                     if (!first.operator().equals(second.operator())
-                            && second.departure() - first.arrival() >= MINUTES_TO_CHANGE) {
+                            && wait >= MINUTES_TO_CHANGE
+                            && wait <= LONGEST_WAIT) {
                         found.add(new Connection(first, second));
                     }
                 }

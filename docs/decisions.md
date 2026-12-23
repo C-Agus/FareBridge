@@ -240,7 +240,7 @@ rest is the design:
 - **It loads only if there are no operators, stops or routes.** Otherwise it changes nothing and logs that it
   skipped. **Why:** a restart never duplicates data or touches anyone's own. **Cost:** a change to the demo data
   reaches an existing database only after its volume is deleted.
-- **The API loads it, through the repositories.** **Why:** three rules exist only in Java (D13), and SQL would
+- **The API loads it, through the repositories.** **Why:** some rules exist only in Java (D13, D14), and SQL would
   bypass them. A numbered migration would also run on every database, and could never be edited. **Cost:** about
   a second at the first start, because every trip is checked and saved separately.
 - **One transaction, and a failure stops the API from starting.** **Why:** half a town would look like data, so

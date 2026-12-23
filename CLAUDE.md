@@ -19,8 +19,8 @@ the owner (`C-Agus`) decides scope, reviews every PR and merges.
 Slice S0 is done: local stack (FND-01), migrations (FND-02), CI (FND-03) and the PR process (FND-04).
 Slice S1 is in progress. The NET epic is done: operators, stops, routes, scheduled trips and fares (NET-01 to
 NET-05) are stored, and `docker compose up` loads a demo town (NET-06, `DemoNetwork`), but nothing exposes them
-yet. NFR-03 stays open until PLN-03 tests money in a real response. Next: NFR-09 and PLN-01. Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5
-(S2 was split in D9); MVP = S0 through S3. Build S2c right after S2b: until S2c lands, confirmed
+yet. NFR-03 stays open until PLN-03 tests money in a real response. Next: NFR-09 and PLN-01.
+Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5 (S2 was split in D9); MVP = S0 through S3. Build S2c right after S2b: until S2c lands, confirmed
 bookings have no ledger entries.
 
 ## Repository map
