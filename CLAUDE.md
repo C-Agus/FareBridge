@@ -17,9 +17,9 @@ the owner (`C-Agus`) decides scope, reviews every PR and merges.
 
 ## Current state
 Slice S0 is done: local stack (FND-01), migrations (FND-02), CI (FND-03) and the PR process (FND-04).
-Slice S1 is in progress: operators, stops, routes, scheduled trips and fares (NET-01 to NET-05) are stored, but
-nothing exposes them yet. NFR-03 stays open until PLN-03 tests money in a real response. Next: the seeded
-town (NET-06). Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5
+Slice S1 is in progress. The NET epic is done: operators, stops, routes, scheduled trips and fares (NET-01 to
+NET-05) are stored, and `docker compose up` loads a demo town (NET-06, `DemoNetwork`), but nothing exposes them
+yet. NFR-03 stays open until PLN-03 tests money in a real response. Next: NFR-09 and PLN-01. Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5
 (S2 was split in D9); MVP = S0 through S3. Build S2c right after S2b: until S2c lands, confirmed
 bookings have no ledger entries.
 
@@ -46,7 +46,8 @@ docker compose up -d --wait db && (cd api && ./mvnw verify)     # API, against r
 (cd client && npm ci && npm run lint && npm run typecheck && npm test && npm run build)
 python tools/smoke_test.py                                      # whole stack in Docker
 ```
-API tests that need a database use `TestDatabase`, which creates a temporary one.
+API tests that need a database use `TestDatabase`, which creates a temporary one. They start empty: the demo town
+loads only with `farebridge.load-demo-network` on (D16).
 
 ## API conventions
 - Data access is plain SQL through Spring's `JdbcClient`. No JPA/Hibernate (D13).

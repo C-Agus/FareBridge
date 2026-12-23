@@ -6,8 +6,8 @@ append-only ledger that reconciles to the cent.
 
 **Status:** requirements and design are done (59 requirements in thin, end-to-end slices).
 Slice S0 is done: the three tiers run together locally, the API applies its database migrations, and
-CI checks every pull request. Slice S1 is in progress: the API can store operators, stops, routes,
-scheduled trips and fares, with no screens or endpoints for them yet. Built with an AI coding agent
+CI checks every pull request. Slice S1 is in progress: the API stores operators, stops, routes,
+scheduled trips and fares, and loads a [demo town](#demo-town), with no screens or endpoints for them yet. Built with an AI coding agent
 (Claude) under human review: every change is an issue, a branch and a pull request that the owner
 reviews and merges (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
@@ -41,6 +41,33 @@ still starting, it says that the API is unavailable; reload after a few seconds.
 
 Stop with `Ctrl+C`. `docker compose down` removes the containers and keeps the data; add `--volumes` to
 delete the data too. If a port is taken, copy `.env.example` to `.env` and change it there.
+
+### Demo town
+
+`docker compose up` loads Willowbend, a small fictional town, so there is something to search. The demo trip
+is **Home to Clinic**. No operator runs the whole way, so it needs a transfer: for example the bus from Home
+at 9:05, reaching Transfer Stop at 9:20, then the shuttle at 9:26, reaching the clinic at 9:39, for $3.50.
+
+| Operator | Mode | Route (both directions) | Fare per leg | Departures, Monday to Friday | Departures, weekends |
+|---|---|---|---|---|---|
+| Willowbend Bus | Bus | Home, Transfer Stop, Campus | $2.00 | every 30 min, 6:05 to 22:21 | hourly, 7:05 to 21:51 |
+| Pebble Shuttle | Shuttle | Transfer Stop, Library, Clinic | $1.50 | every 30 min, 6:15 to 22:26 | hourly, 7:26 to 21:45 |
+| Lantern Van | Van | Campus, Riverside, Clinic | $1.25 | hourly, 6:40 to 22:10 | every 2 hours, 7:40 to 21:40 |
+
+The data is in [`DemoNetwork.java`](api/src/main/java/com/farebridge/network/DemoNetwork.java).
+
+It loads when the API starts, and **only if the database has no operators, stops or routes**. An existing
+database volume without any gets the town the next time you run `docker compose up --build`. If yours has
+some, or you changed `DemoNetwork.java`, start again with an empty database. **`--volumes` deletes all the
+data in your local database:**
+
+```bash
+docker compose down --volumes
+docker compose up --build
+```
+
+To start without the town, copy `.env.example` to `.env` and set `LOAD_DEMO_NETWORK=false` there. Outside
+Docker Compose the setting is off unless you set `LOAD_DEMO_NETWORK=true`.
 
 ### Tests
 

@@ -222,3 +222,33 @@ owner's rules, the rest is the design:
   ledger reversals may need that (SET-05), so the rule against negative fares belongs to fares.
 - **A fare has a start date and no end date.** It applies until the operator's next fare. **Why:** two dates could
   leave gaps or overlap, and one can't. **Cost:** a fare can't simply end.
+
+## D16 — Demo town: loaded by the API at startup, only when asked and only into an empty network
+
+*2026-12-23.* **Decided**, for the seeded network (NET-06). The first five points are the owner's rules, the
+rest is the design:
+
+- **The demo endpoints are Home and Clinic, and no single operator serves both.** The example from the
+  wireframes is kept: a bus from Home to Transfer Stop, 9:05 to 9:20, for $2.00, then a shuttle to Clinic, 9:26 to
+  9:39, for $1.50. **Why:** the demo needs a transfer, and the documents and the running app tell the same story.
+- **Three operators, one per mode**, with fictional names and `.example` email addresses, which can never
+  belong to anyone. Some trips are direct on one operator, because PLN-03 comes before transfers (PLN-04).
+- **Home to Clinic works every day, from early morning to late evening**, with a thinner weekend schedule.
+  **Cost:** a search at night can find nothing.
+- **Loading is a setting: off by default, on in `docker-compose.yml`.** **Why:** a real deployment must never
+  gain fictional operators because someone forgot a setting. Tests start empty too.
+- **It loads only if there are no operators, stops or routes.** Otherwise it changes nothing and logs that it
+  skipped. **Why:** a restart never duplicates data or touches anyone's own. **Cost:** a change to the demo data
+  reaches an existing database only after its volume is deleted.
+- **The API loads it, through the repositories.** **Why:** three rules exist only in Java (D13), and SQL would
+  bypass them. A numbered migration would also run on every database, and could never be edited. **Cost:** about
+  a second at the first start, because every trip is checked and saved separately.
+- **One transaction, and a failure stops the API from starting.** **Why:** half a town would look like data, so
+  the next start would skip it and never repair it. Stopping makes the failure visible. **Cost:** the health check
+  can answer a moment before the town is there. Two copies of the API started at the same moment on an
+  empty database could also both load it. The local stack runs one.
+- **The data is Java code**, with each schedule written as first departure, last departure and interval.
+  **Why:** 12 schedule lines describe about 240 trips, and the compiler checks them. **Cost:** changing the data means
+  rebuilding the API.
+- **The van is a scheduled service here**, on the bus and shuttle model. **Why:** the backlog has no on-demand
+  trips. Its $1.25 fare is the example in SET-04 where rounding matters: a 10% fee is 12.5 cents.
