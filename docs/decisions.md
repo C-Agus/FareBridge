@@ -135,3 +135,30 @@ TypeScript 7 yet. **Cost:** the PostgreSQL version is set in both `ci.yml` and `
 CI runs on Linux only, so Windows and macOS are checked by hand. Pull requests are opened under the
 owner's account, which GitHub does not let approve them, so the owner's merge is the recorded
 approval. The label and the link to a prompt or decision are checked in review, not by CI.
+
+## D13 — Network data: plain SQL access, one mode per route, stops identified by position
+
+*2026-12-22.* **Decided**, for operators, stops and routes (NET-01, NET-02, NET-03):
+
+- **Data access is plain SQL through Spring's `JdbcClient`**, with no JPA or Hibernate. **Why:** the SQL
+  that runs is the SQL that gets reviewed, as with the migrations (D11), and the ledger will need exact
+  control over its statements and transactions. **Cost:** rows are mapped to Java objects by hand.
+- **Each route has exactly one mode, which must be one of its operator's modes.** This is a change request
+  to NET-03. **Why:** PLN-03 shows a mode for each trip, and an operator can have several. The foreign key
+  covers operator and mode together, so PostgreSQL enforces it. **Cost:** an operator that runs one route
+  with two modes needs two routes.
+- **The modes are a fixed list: bus, shuttle, van.** **Why:** it covers the demo town. **Cost:** a new mode
+  needs a migration and a code change.
+- **A route may return to a stop (a loop), but not visit it twice in a row**, also added to NET-03. Each
+  place on a route is identified by its position, not its stop. **Why:** on a loop the stop alone is
+  ambiguous, and NET-04 will attach stop times to positions. **Cost:** PostgreSQL enforces the rule with an
+  exclusion constraint, which is less familiar than a `CHECK` and needs the bundled `btree_gist` extension.
+- **Which operators serve a stop is derived from routes, not stored.** **Why:** a stored copy could
+  disagree with the routes. **Cost:** finding them takes a join.
+
+Rules are enforced in PostgreSQL where a constraint can express them, and in Java too, for clear messages.
+Three are only in Java, because an ordinary constraint can't express them: an operator has at least one
+mode, a route has at least two stops, and positions have no gaps. A trigger could enforce them but would
+hide logic in the database, so SQL that bypasses the API can break these three. The repeat rule compares
+neighbouring positions, so it relies on there being no gaps. Java is also slightly stricter about names
+made only of unusual whitespace.

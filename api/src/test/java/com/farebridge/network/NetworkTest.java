@@ -1,0 +1,77 @@
+package com.farebridge.network;
+
+import com.farebridge.TestDatabase;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.jdbc.autoconfigure.JdbcConnectionDetails;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+/**
+ * Runs the API against a temporary PostgreSQL database, emptied before each test, with ids starting at 1
+ * again. The tests are not transactional themselves, because that would hide whether a failed save cleans
+ * up after itself.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@Import(NetworkTest.TemporaryDatabase.class)
+abstract class NetworkTest {
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @Autowired
+    OperatorRepository operators;
+
+    @Autowired
+    StopRepository stops;
+
+    @Autowired
+    RouteRepository routes;
+
+    /** A new table that references one of these must be added to the list. */
+    @BeforeEach
+    void emptyTables() {
+        jdbc.sql("TRUNCATE operators, operator_modes, stops, routes, route_stops RESTART IDENTITY").update();
+    }
+
+    int rowsIn(String table) {
+        return jdbc.sql("SELECT count(*) FROM " + table).query(Integer.class).single();
+    }
+
+    long stop(String name) {
+        return stops.save(new NewStop(name, 30.44, -84.28)).id();
+    }
+
+    /** Spring closes the database, which drops it, when the tests are over. */
+    @TestConfiguration
+    static class TemporaryDatabase {
+
+        @Bean
+        TestDatabase testDatabase() {
+            return new TestDatabase();
+        }
+
+        @Bean
+        JdbcConnectionDetails connectionDetails(TestDatabase database) {
+            return new JdbcConnectionDetails() {
+                @Override
+                public String getJdbcUrl() {
+                    return database.url();
+                }
+
+                @Override
+                public String getUsername() {
+                    return TestDatabase.USER;
+                }
+
+                @Override
+                public String getPassword() {
+                    return TestDatabase.PASSWORD;
+                }
+            };
+        }
+    }
+}
