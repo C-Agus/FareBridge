@@ -154,12 +154,20 @@ class NetworkConstraintsTest extends NetworkTest {
     @ParameterizedTest
     @CsvSource(quoteCharacter = '"', value = {
         "1,    \"false, false, false, false, false, false, false\",    scheduled_trips_some_running_day",
-        "1,    \"NULL, true, true, true, true, true, true\", column \"runs_monday\"",
         "99,   \"true, true, true, true, true, true, true\",    scheduled_trips_route_fkey",
         "NULL, \"true, true, true, true, true, true, true\",    column \"route_id\""
     })
     void rejectsBadScheduledTrips(String routeId, String days, String rejectedBy) {
         assertRejected(insertTrip(routeId, days), rejectedBy);
+    }
+
+    /** NET-04: every day must say yes or no. */
+    @ParameterizedTest
+    @ValueSource(strings = {"monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"})
+    void rejectsAnUnsetRunningDay(String day) {
+        run(insertTrip("1", "true, true, true, true, true, true, true"));
+
+        assertRejected("UPDATE scheduled_trips SET runs_" + day + " = NULL", "column \"runs_" + day + "\"");
     }
 
     /** NET-04: any single day is enough. */

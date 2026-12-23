@@ -170,10 +170,10 @@ made only of unusual whitespace.
 - **Trips may run past midnight.** Each time is stored as whole minutes after midnight of the day the trip
   starts, so 00:10 the next day is 1450, and the running days refer to the day the trip starts. **Why:** times
   keep increasing along the route, so comparing and subtracting them needs no special case at midnight.
-  **Cost:** 1450 has to be turned into 00:10 for display, and a search just after midnight must also look at
-  the previous day's trips (PLN-03).
-- **One time per stop**, which is the arrival time at the last stop. **Why:** the demo town needs no waiting
-  times. **Cost:** a vehicle that waits at a stop can't be described.
+  A trip must therefore start between minute 0 and minute 1439. **Cost:** 1450 has to be turned into 00:10
+  for display, and a search just after midnight must also look at the previous day's trips (PLN-03).
+- **One time per stop**, which is the arrival time at the last stop. **Why:** it is simpler, and nothing in the
+  backlog needs waiting times. **Cost:** a vehicle that waits at a stop can't be described.
 - **Times are local to the town, with no time zones.** **Why:** there is one town (A1). **Cost:** on the nights
   when clocks change, times after the change can be an hour off.
 - **No calendar exceptions**, such as holidays or one-off cancellations. **Cost:** a trip is offered on every
@@ -187,9 +187,9 @@ made only of unusual whitespace.
 **"Strictly increasing" can be enforced by PostgreSQL.** A `CHECK` sees only one row, so each stop time also
 stores the time at the previous position. A `CHECK` compares the two, and a foreign key from the table to
 itself keeps the copy equal to the original. The same key means that no position can be skipped. **Why:**
-bookings and searches will rely on this order, and it holds even for SQL that bypasses the API. **Cost:** one
-redundant column, and changing one time of a saved trip means changing the next row too, which OPS-04 will
-have to handle, for example by rewriting the trip's times.
+bookings and searches will rely on this order, and it holds even for SQL that bypasses the API. **Cost:** two
+extra columns (one of them generated) and an extra unique index. Changing one time of a saved trip also means
+changing the next row in the same statement, which OPS-04 will have to handle.
 
 **"Every position has a time" is only partly enforced by PostgreSQL**, so Java enforces it. The database
 rejects gaps, but not times missing from the end of the route, or a trip with none at all: a constraint
