@@ -1,4 +1,4 @@
-# Product backlog — elicitation pass 2
+# Product backlog — elicitation pass 3
 #
 # Single source of truth for the backlog. docs/backlog.md, docs/dependencies.md
 # and backlog/backlog.csv are generated from this file by tools/build_backlog.py.
@@ -6,8 +6,8 @@
 
 meta:
   project: FareBridge
-  pass: 2
-  date: 2026-12-21
+  pass: 3
+  date: 2026-12-22
   product_owner: Agustin Camus
 
 # Thin slices: each one is a demoable, end-to-end increment (React UI -> Spring Boot API -> Postgres).
@@ -190,12 +190,15 @@ requirements:
     layers: [API, DB]
     size: S
     statement: >
-      The system shall store each route as belonging to exactly one operator and as an ordered list
-      of at least two stops.
+      The system shall store each route as belonging to exactly one operator, with exactly one
+      transport mode, which is one of that operator's modes, and as an ordered list of at least two
+      stops.
     depends_on: [NET-01, NET-02]
     acceptance:
       - Given a route with fewer than two stops, when it is saved, then it is rejected.
       - Given a route, when it is read, then its stops are returned in travel order.
+      - Given a route whose mode is not one of its operator's modes, when it is saved, then it is rejected.
+      - Given a route that visits the same stop twice in a row, when it is saved, then it is rejected; a later return to the stop is accepted.
 
   - id: NET-04
     title: Store scheduled trips
