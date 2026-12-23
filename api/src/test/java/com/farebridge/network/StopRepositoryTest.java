@@ -62,6 +62,14 @@ class StopRepositoryTest extends NetworkTest {
         assertThat(rowsIn("stops")).isZero();
     }
 
+    /** NET-02: PostgreSQL can't store NUL, so Java has to catch it to avoid a raw SQL error. */
+    @Test
+    void rejectsANulCharacterInTheName() {
+        assertThatExceptionOfType(ValidationException.class)
+                .isThrownBy(() -> stops.save(new NewStop("A\0", 0, 0)))
+                .satisfies(e -> assertThat(e.problems()).containsExactly("A stop's name can't contain a NUL character"));
+    }
+
     /** NET-02: a stop has a name. */
     @ParameterizedTest
     @NullSource

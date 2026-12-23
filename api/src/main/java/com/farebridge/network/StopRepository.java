@@ -44,9 +44,7 @@ public class StopRepository {
 
     private static void validate(NewStop stop) {
         List<String> problems = new ArrayList<>();
-        if (stop.name() == null || stop.name().isBlank()) {
-            problems.add("A stop needs a name");
-        }
+        NameRule.check("A stop", stop.name(), problems);
         if (!isWithin(stop.latitude(), 90)) {
             problems.add("Latitude must be between -90 and 90, but was " + stop.latitude());
         }

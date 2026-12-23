@@ -82,10 +82,11 @@ class RouteRepositoryTest extends NetworkTest {
                 .containsExactly(1, 2, 3, 4);
     }
 
+    /** NET-03: each unknown stop is reported once, even on a loop. */
     @Test
     void rejectsUnknownOperatorsAndStops() {
         assertRejected(
-                new NewRoute(-1, BUS, List.of(a, -2L)), "Operator -1 doesn't exist", "Stop -2 doesn't exist");
+                new NewRoute(-1, BUS, List.of(-2L, a, -2L)), "Operator -1 doesn't exist", "Stop -2 doesn't exist");
         assertRejected(
                 new NewRoute(operator, BUS, Arrays.asList(a, null)), "A route's stops can't include an empty one");
     }
@@ -104,6 +105,7 @@ class RouteRepositoryTest extends NetworkTest {
         assertNothingSaved();
     }
 
+    /** NET-03. */
     @Test
     void findsNothingForAnUnknownId() {
         assertThat(routes.findById(999)).isEmpty();

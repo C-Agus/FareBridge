@@ -14,8 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class OperatorRepository {
 
-    /** Only the basic shape: something, an @, something. */
-    private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+");
+    /** Only the basic shape: something, an @, something. NUL is excluded because PostgreSQL can't store it. */
+    private static final Pattern EMAIL = Pattern.compile("[^@\\s\\x00]+@[^@\\s\\x00]+");
 
     private final JdbcClient jdbc;
 
@@ -61,16 +61,16 @@ public class OperatorRepository {
 
     private static void validate(NewOperator operator) {
         List<String> problems = new ArrayList<>();
-        if (operator.name() == null || operator.name().isBlank()) {
-            problems.add("An operator needs a name");
-        }
+        NameRule.check("An operator", operator.name(), problems);
         if (operator.modes() == null || operator.modes().isEmpty()) {
             problems.add("An operator needs at least one transport mode");
         } else if (operator.modes().stream().anyMatch(Objects::isNull)) {
             problems.add("An operator's transport modes can't include an empty one");
         }
-        if (operator.contactEmail() == null || !EMAIL.matcher(operator.contactEmail()).matches()) {
-            problems.add("An operator needs a contact email, such as info@example.com");
+        if (operator.contactEmail() == null || operator.contactEmail().isBlank()) {
+            problems.add("An operator needs a contact email");
+        } else if (!EMAIL.matcher(operator.contactEmail()).matches()) {
+            problems.add("The contact email must look like info@example.com");
         }
         ValidationException.throwIfAny(problems);
     }

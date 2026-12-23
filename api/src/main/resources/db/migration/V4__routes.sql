@@ -14,7 +14,7 @@ CREATE TABLE routes (
 );
 
 -- A place on a route is identified by its position, not its stop, because a loop visits a stop more than
--- once. That a route has at least two stops, and no gaps in its positions, is checked in Java.
+-- once. Java checks that a route has at least two stops, and numbers the positions without gaps.
 CREATE TABLE route_stops (
     route_id bigint  NOT NULL,
     position integer NOT NULL,
@@ -24,7 +24,7 @@ CREATE TABLE route_stops (
     CONSTRAINT route_stops_stop_fkey FOREIGN KEY (stop_id) REFERENCES stops (id),
     CONSTRAINT route_stops_position_from_one CHECK (position >= 1),
     -- Never the same stop twice in a row. Each row covers its own position and the next one, so two rows
-    -- with the same route and stop overlap (&&) only when their positions are neighbours.
+    -- with the same route and stop overlap (&&) when their positions are neighbours. (Equal positions already break the primary key.)
     CONSTRAINT route_stops_no_immediate_repeat EXCLUDE USING gist (
         route_id WITH =,
         stop_id WITH =,

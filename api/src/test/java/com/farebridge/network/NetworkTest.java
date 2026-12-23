@@ -11,8 +11,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * Runs the API against a temporary PostgreSQL database, emptied before each test, with ids starting at 1 again. The tests are not
- * transactional themselves, because that would hide whether a failed save cleans up after itself.
+ * Runs the API against a temporary PostgreSQL database, emptied before each test, with ids starting at 1
+ * again. The tests are not transactional themselves, because that would hide whether a failed save cleans
+ * up after itself.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @Import(NetworkTest.TemporaryDatabase.class)
@@ -30,6 +31,7 @@ abstract class NetworkTest {
     @Autowired
     RouteRepository routes;
 
+    /** A new table that references one of these must be added to the list. */
     @BeforeEach
     void emptyTables() {
         jdbc.sql("TRUNCATE operators, operator_modes, stops, routes, route_stops RESTART IDENTITY").update();

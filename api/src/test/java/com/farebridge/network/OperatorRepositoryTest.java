@@ -42,20 +42,34 @@ class OperatorRepositoryTest extends NetworkTest {
     /** NET-01: the contact email is required too. */
     @ParameterizedTest
     @NullSource
-    @ValueSource(strings = {"", "citybus.example", "@citybus.example", "info@", "in fo@citybus.example"})
-    void rejectsAnOperatorWithoutAUsableContactEmail(String email) {
-        assertRejected(
-                new NewOperator("City Bus", Set.of(BUS), email),
-                "An operator needs a contact email, such as info@example.com");
+    @ValueSource(strings = {"", " "})
+    void rejectsAnOperatorWithoutAContactEmail(String email) {
+        assertRejected(new NewOperator("City Bus", Set.of(BUS), email), "An operator needs a contact email");
     }
 
+    /** NET-01. */
+    @ParameterizedTest
+    @ValueSource(strings = {"citybus.example", "@citybus.example", "info@", "in fo@citybus.example", "in\0fo@a"})
+    void rejectsAMalformedContactEmail(String email) {
+        assertRejected(
+                new NewOperator("City Bus", Set.of(BUS), email), "The contact email must look like info@example.com");
+    }
+
+    /** NET-01: PostgreSQL can't store NUL, so Java has to catch it to avoid a raw SQL error. */
+    @Test
+    void rejectsANulCharacterInTheName() {
+        assertRejected(
+                new NewOperator("City\0Bus", Set.of(BUS), EMAIL), "An operator's name can't contain a NUL character");
+    }
+
+    /** NET-01, criterion 1. */
     @Test
     void reportsEveryProblemAtOnce() {
         assertRejected(
                 new NewOperator(null, null, null),
                 "An operator needs a name",
                 "An operator needs at least one transport mode",
-                "An operator needs a contact email, such as info@example.com");
+                "An operator needs a contact email");
     }
 
     /** NET-01, criterion 2. */
@@ -68,7 +82,7 @@ class OperatorRepositoryTest extends NetworkTest {
         assertThat(operators.findById(saved.id())).contains(saved);
     }
 
-    /** NET-01: the database accepts every mode and status that Java knows, so the two lists agree. */
+    /** NET-01: the database accepts every mode and status that Java knows. */
     @Test
     void storesEveryModeAndStatus() {
         Set<TransportMode> everyMode = EnumSet.allOf(TransportMode.class);
@@ -95,6 +109,7 @@ class OperatorRepositoryTest extends NetworkTest {
         assertThat(rowsIn("operators")).isZero();
     }
 
+    /** NET-01. */
     @Test
     void findsNothingForAnUnknownId() {
         assertThat(operators.findById(999)).isEmpty();

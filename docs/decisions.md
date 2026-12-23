@@ -159,4 +159,6 @@ approval. The label and the link to a prompt or decision are checked in review, 
 Rules are enforced in PostgreSQL where a constraint can express them, and in Java too, for clear messages.
 Three are only in Java, because an ordinary constraint can't express them: an operator has at least one
 mode, a route has at least two stops, and positions have no gaps. A trigger could enforce them but would
-hide logic in the database, so SQL that bypasses the API can break these three.
+hide logic in the database, so SQL that bypasses the API can break these three. The repeat rule compares
+neighbouring positions, so it relies on there being no gaps. Java is also slightly stricter about names
+made only of unusual whitespace.

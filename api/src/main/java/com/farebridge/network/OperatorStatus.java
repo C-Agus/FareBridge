@@ -1,6 +1,6 @@
 package com.farebridge.network;
 
-/** Keep in step with operators_status_known in V2. */
+/** The database has the same list, in operators_status_known. */
 public enum OperatorStatus {
     ACTIVE,
     SUSPENDED

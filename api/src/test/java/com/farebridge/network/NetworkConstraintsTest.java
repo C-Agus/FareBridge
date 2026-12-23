@@ -11,8 +11,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.DataIntegrityViolationException;
 
 /**
- * NET-01, NET-02, NET-03: the rules hold in PostgreSQL itself. These tests use SQL directly, without the
- * Java checks, and name the constraint that must do the rejecting.
+ * NET-01, NET-02, NET-03: the database rejects bad rows by itself. These tests use SQL directly, without
+ * the Java checks, and name the constraint or required column that must do the rejecting. The rules that
+ * only Java enforces are listed in D13 (docs/decisions.md).
  */
 class NetworkConstraintsTest extends NetworkTest {
 
@@ -40,6 +41,7 @@ class NetworkConstraintsTest extends NetworkTest {
         "E' \\t',  'a@b', 'ACTIVE', operators_name_not_blank",
         "'City',   NULL,  'ACTIVE', column \"contact_email\"",
         "'City',   'a.b', 'ACTIVE', operators_contact_email_shape",
+        "'City',   E'a@b\\n', 'ACTIVE', operators_contact_email_shape",
         "'City',   'a@b', NULL,     column \"status\"",
         "'City',   'a@b', 'CLOSED', operators_status_known"
     })
@@ -119,6 +121,7 @@ class NetworkConstraintsTest extends NetworkTest {
         assertRejected("INSERT INTO route_stops VALUES (%s, %s, %s)".formatted(routeId, position, stopId), rejectedBy);
     }
 
+    /** NET-03. */
     @Test
     void rejectsTwoStopsAtOnePosition() {
         run("INSERT INTO route_stops VALUES (1, 1, 1)");
