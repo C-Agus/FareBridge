@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start the whole stack with Docker and check it end to end (FND-01).
+"""Start the whole stack with Docker and check it end to end (FND-01, NET-06).
 
 Usage:
     python tools/smoke_test.py
@@ -22,7 +22,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = "http://127.0.0.1:13000"
-ENV = {**os.environ, "WEB_PORT": "13000", "API_PORT": "18080", "DB_PORT": "15432"}
+# The empty LOAD_DEMO_NETWORK overrides a local .env, so that docker-compose.yml's own default is tested.
+ENV = {**os.environ, "WEB_PORT": "13000", "API_PORT": "18080", "DB_PORT": "15432", "LOAD_DEMO_NETWORK": ""}
+DEMO_OPERATORS = ["Lantern Van", "Pebble Shuttle", "Willowbend Bus"]
 
 
 def compose(*args: str, check: bool = True) -> None:
@@ -79,14 +81,34 @@ def expect(what: str, path: str, ok, seconds: int) -> None:
     print(f"PASS  {what}", flush=True)
 
 
+def expect_demo_operators(seconds: int) -> None:
+    """Asks the database, because no endpoint lists operators. The API loads them just after it starts."""
+    query = ["exec", "-T", "db", "psql", "-U", "farebridge", "-d", "farebridge", "-At",
+             "-c", "SELECT name FROM operators ORDER BY name"]
+    deadline = time.monotonic() + seconds
+    while True:
+        result = subprocess.run(["docker", "compose", "-p", "farebridge-smoke", *query], cwd=ROOT, env=ENV,
+                                capture_output=True, text=True)
+        if result.returncode == 0 and result.stdout.splitlines() == DEMO_OPERATORS:
+            print("PASS  NET-06    the database contains the demo operators", flush=True)
+            return
+        if time.monotonic() > deadline:
+            raise AssertionError(f"NET-06: expected the operators {DEMO_OPERATORS}, but gave up after {seconds} s. "
+                                 f"Last answer: {result.stdout}{result.stderr}")
+        time.sleep(1)
+
+
 def main() -> int:
     if problem := docker_problem():
         print(f"Nothing was tested. {problem}", file=sys.stderr)
         return 1
     try:
+        # An interrupted run leaves its database behind, already seeded.
+        compose("down", "--volumes")
         compose("up", "--build", "--detach")
         expect("FND-01.1  database, API and web client start with one command", "/api/health", is_up, 120)
         expect("FND-01.2  the home page and its script are served", "/", is_home_page, 10)
+        expect_demo_operators(30)
         compose("stop", "api")
         expect("FND-01.3  with the API stopped, health answers 502", "/api/health", lambda a: a[0] == 502, 30)
         expect("FND-01.3  with the API stopped, the home page still loads", "/", is_home_page, 10)

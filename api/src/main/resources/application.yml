@@ -24,3 +24,7 @@ management:
   endpoint:
     health:
       show-details: never
+
+farebridge:
+  # Loads the fictional demo town at startup, if the network is empty (NET-06). docker-compose.yml turns it on.
+  load-demo-network: ${LOAD_DEMO_NETWORK:false}
