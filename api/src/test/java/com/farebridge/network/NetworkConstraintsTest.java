@@ -3,6 +3,9 @@ package com.farebridge.network;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -11,9 +14,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.DataIntegrityViolationException;
 
 /**
- * NET-01, NET-02, NET-03: the database rejects bad rows by itself. These tests use SQL directly, without
- * the Java checks, and name the constraint or required column that must do the rejecting. The rules that
- * only Java enforces are listed in D13 (docs/decisions.md).
+ * NET-01 to NET-04: the database rejects bad rows by itself. These tests use SQL directly, without the Java
+ * checks, and name the constraint or required column that must do the rejecting. The rules that only Java
+ * enforces are listed in D13 and D14 (docs/decisions.md).
  */
 class NetworkConstraintsTest extends NetworkTest {
 
@@ -145,6 +148,113 @@ class NetworkConstraintsTest extends NetworkTest {
         run("INSERT INTO route_stops VALUES (1, 1, 1), (1, 2, 2), (1, 3, 1), (2, 1, 2), (2, 2, 1)");
 
         assertThat(rowsIn("route_stops")).isEqualTo(5);
+    }
+
+    /** NET-04: at least one running day, on a route that exists. The days are Monday first. */
+    @ParameterizedTest
+    @CsvSource(quoteCharacter = '"', value = {
+        "1,    \"false, false, false, false, false, false, false\",    scheduled_trips_some_running_day",
+        "1,    \"NULL, true, true, true, true, true, true\", column \"runs_monday\"",
+        "99,   \"true, true, true, true, true, true, true\",    scheduled_trips_route_fkey",
+        "NULL, \"true, true, true, true, true, true, true\",    column \"route_id\""
+    })
+    void rejectsBadScheduledTrips(String routeId, String days, String rejectedBy) {
+        assertRejected(insertTrip(routeId, days), rejectedBy);
+    }
+
+    /** NET-04: any single day is enough. */
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 2, 3, 4, 5, 6})
+    void acceptsATripThatRunsOneDayAWeek(int day) {
+        List<String> days = new ArrayList<>(Collections.nCopies(7, "false"));
+        days.set(day, "true");
+
+        run(insertTrip("1", String.join(", ", days)));
+
+        assertThat(rowsIn("scheduled_trips")).isEqualTo(1);
+    }
+
+    /**
+     * NET-04, criterion 1, and the other stop time rules. Trip 1 runs on route 1, which has 4 positions, and
+     * already has a time at position 1 (minute 600) and position 2 (minute 610). Route 2 has 5 positions.
+     */
+    @ParameterizedTest
+    @CsvSource(quoteCharacter = '"', value = {
+        // trip, route, position, minutes, previous minutes
+        "1,    1,    3,    610,  610,  stop_times_strictly_increasing",
+        "1,    1,    3,    609,  610,  stop_times_strictly_increasing",
+        "1,    1,    3,    605,  604,  stop_times_previous_fkey", // a false copy of the previous time
+        "1,    1,    4,    620,  610,  stop_times_previous_fkey", // skips position 3
+        "1,    1,    3,    620,  NULL, stop_times_previous_unless_first",
+        "2,    1,    1,    600,  590,  stop_times_previous_unless_first",
+        "2,    1,    1,    -1,   NULL, stop_times_starts_on_its_day",
+        "2,    1,    1,    1440, NULL, stop_times_starts_on_its_day",
+        "1,    1,    2,    620,  600,  stop_times_pkey",
+        "1,    2,    3,    620,  610,  stop_times_trip_fkey", // another route's position
+        "99,   1,    1,    600,  NULL, stop_times_trip_fkey",
+        "3,    1,    5,    640,  630,  stop_times_route_position_fkey", // past the end of the route
+        "NULL, 1,    1,    600,  NULL, column \"trip_id\"",
+        "1,    NULL, 3,    620,  610,  column \"route_id\"",
+        "1,    1,    NULL, 620,  610,  column \"position\"",
+        "1,    1,    3,    NULL, 610,  column \"minutes\""
+    })
+    void rejectsBadStopTimes(
+            String trip, String route, String position, String minutes, String previous, String rejectedBy) {
+        insertTripsWithTimes();
+
+        assertRejected(insertTime(trip, route, position, minutes, previous), rejectedBy);
+    }
+
+    /** NET-04, criterion 1: it stays true afterwards, because the next position refers to this time. */
+    @Test
+    void aStopTimeCannotChangeUnderTheNextOne() {
+        insertTripsWithTimes();
+
+        assertRejected(
+                "UPDATE stop_times SET minutes = 615 WHERE trip_id = 1 AND position = 1", "stop_times_previous_fkey");
+        assertRejected("DELETE FROM stop_times WHERE trip_id = 1 AND position = 1", "stop_times_previous_fkey");
+    }
+
+    /** NET-04: the first and last minute of the day, and a trip that runs past midnight. */
+    @Test
+    void acceptsStartsUpToTheLimitsAndTimesPastMidnight() {
+        insertTripsWithTimes();
+
+        run(insertTime("2", "1", "1", "0", "NULL"));
+        run(insertTrip("1", "true, true, true, true, true, true, true"));
+        run(insertTime("4", "1", "1", "1439", "NULL"));
+        run(insertTime("4", "1", "2", "1440", "1439"));
+
+        assertThat(rowsIn("stop_times WHERE trip_id IN (2, 4)")).isEqualTo(3);
+    }
+
+    /** Trips 1 to 3 run on route 1. Trip 3 has a time at all 4 positions, trip 2 has none. */
+    private void insertTripsWithTimes() {
+        run("INSERT INTO routes (operator_id, mode) VALUES (2, 'VAN')");
+        run("INSERT INTO route_stops VALUES (1, 1, 1), (1, 2, 2), (1, 3, 1), (1, 4, 2)");
+        run("INSERT INTO route_stops VALUES (2, 1, 1), (2, 2, 2), (2, 3, 1), (2, 4, 2), (2, 5, 1)");
+        for (int trip = 1; trip <= 3; trip++) {
+            run(insertTrip("1", "true, true, true, true, true, false, false"));
+        }
+        run(insertTime("1", "1", "1", "600", "NULL"));
+        run(insertTime("1", "1", "2", "610", "600"));
+        run(insertTime("3", "1", "1", "600", "NULL"));
+        run(insertTime("3", "1", "2", "610", "600"));
+        run(insertTime("3", "1", "3", "620", "610"));
+        run(insertTime("3", "1", "4", "630", "620"));
+    }
+
+    private static String insertTrip(String routeId, String days) {
+        return """
+                INSERT INTO scheduled_trips (route_id, runs_monday, runs_tuesday, runs_wednesday, runs_thursday,
+                    runs_friday, runs_saturday, runs_sunday)
+                VALUES (%s, %s)""".formatted(routeId, days);
+    }
+
+    private static String insertTime(String trip, String route, String position, String minutes, String previous) {
+        return """
+                INSERT INTO stop_times (trip_id, route_id, position, minutes, previous_minutes)
+                VALUES (%s, %s, %s, %s, %s)""".formatted(trip, route, position, minutes, previous);
     }
 
     private void run(String sql) {

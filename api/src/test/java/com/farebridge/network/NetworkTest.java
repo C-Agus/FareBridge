@@ -31,10 +31,16 @@ abstract class NetworkTest {
     @Autowired
     RouteRepository routes;
 
+    @Autowired
+    ScheduledTripRepository trips;
+
     /** A new table that references one of these must be added to the list. */
     @BeforeEach
     void emptyTables() {
-        jdbc.sql("TRUNCATE operators, operator_modes, stops, routes, route_stops RESTART IDENTITY").update();
+        jdbc.sql("""
+                        TRUNCATE operators, operator_modes, stops, routes, route_stops, scheduled_trips, stop_times
+                        RESTART IDENTITY""")
+                .update();
     }
 
     int rowsIn(String table) {
