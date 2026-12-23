@@ -17,7 +17,8 @@ the owner (`C-Agus`) decides scope, reviews every PR and merges.
 
 ## Current state
 Slice S0 is done: local stack (FND-01), migrations (FND-02), CI (FND-03) and the PR process (FND-04).
-No product features yet. Next: slice S1. Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5
+Slice S1 is in progress: operators, stops and routes (NET-01 to NET-03) are stored, but nothing exposes
+them yet. Next: schedules (NET-04). Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5
 (S2 was split in D9); MVP = S0 through S3. Build S2c right after S2b: until S2c lands, confirmed
 bookings have no ledger entries.
 
@@ -45,6 +46,11 @@ docker compose up -d --wait db && (cd api && ./mvnw verify)     # API, against r
 python tools/smoke_test.py                                      # whole stack in Docker
 ```
 API tests that need a database use `TestDatabase`, which creates a temporary one.
+
+## API conventions
+- Data access is plain SQL through Spring's `JdbcClient`. No JPA/Hibernate (D13).
+- Enforce rules in PostgreSQL where a constraint can express them, with named constraints, and check them in
+  Java too, so that bad input gives a `ValidationException` instead of a raw SQL error. Test both.
 
 ## Backlog tooling
 ```bash
