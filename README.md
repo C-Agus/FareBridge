@@ -4,7 +4,7 @@ One app that plans trips across independent transit operators, sells a single ti
 whole trip, and splits the fare among the operators whose services the rider used, in an
 append-only ledger that reconciles to the cent.
 
-**Status:** requirements and design are done (59 requirements in thin, end-to-end slices).
+**Status:** requirements and design are done (60 requirements in thin, end-to-end slices).
 Slice S0 is done: the three tiers run together locally, the API applies its database migrations, and
 CI checks every pull request. Slice S1 is in progress: the API stores operators, stops, routes,
 scheduled trips and fares, and loads a [demo town](#demo-town), with no screens or endpoints for them
@@ -94,7 +94,7 @@ The API tests create their own temporary databases and never touch the developme
 
 ## Backlog at a glance
 
-59 requirements from the first elicitation pass, organised into **thin slices**: increments that
+60 requirements after five elicitation passes, organised into **thin slices**: increments that
 each work end to end through all three tiers and can be demoed.
 
 ```mermaid

@@ -252,3 +252,23 @@ rest is the design:
   rebuilding the API.
 - **The van is a scheduled service here**, on the bus and shuttle model. **Why:** the backlog has no on-demand
   trips. Its $1.25 fare is the example in SET-04 where rounding matters: a 10% fee is 12.5 cents.
+
+## D17 — Before the trip search: no transfer discount, stop descriptions, and future dates
+
+*2026-12-23.* **Decided**, as a change request (elicitation pass 5) that settles four planning questions before
+the trip search is built:
+
+- **An itinerary costs the sum of its operators' flat fares, with no transfer discount.** This closes Q4 and
+  confirms A2. PLN-05 already says it, as the sum of the legs' fares, so its text doesn't change.
+- **Accessibility information about vehicles is not in the MVP.** This closes Q9. It is recorded as PLN-09
+  (Could, unscheduled), so it isn't lost. NFR-07, about accessible screens, is separate and stays in S1.
+- **A stop may have a short description**, such as "Main St, northbound side" (NET-02). It is optional, but two
+  stops can't have both the same name and the same description, and two with the same name can't both have none.
+  **Why:** real towns have same-named stops, and riders must be able to tell them apart. Not every stop has
+  something useful to say, so requiring a description everywhere would only produce filler text. **Cost:** the
+  first of two same-named stops can stay without a description, so only the other one explains the difference.
+- **A rider can search today or a future date** (PLN-01). The request contains both stop IDs, the date and the
+  time, and a past date or time is not submitted. **Why:** schedules differ by day (NET-04) and fares by date
+  (NET-05), so a time alone can't say which trips and fares apply. **Cost:** the form has one more field to check.
+
+Only the backlog changes here. The code for NET-02 and PLN-01 follows in later pull requests.

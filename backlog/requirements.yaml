@@ -1,4 +1,4 @@
-# Product backlog — elicitation pass 4
+# Product backlog — elicitation pass 5
 #
 # Single source of truth for the backlog. docs/backlog.md, docs/dependencies.md
 # and backlog/backlog.csv are generated from this file by tools/build_backlog.py.
@@ -6,8 +6,8 @@
 
 meta:
   project: FareBridge
-  pass: 4
-  date: 2026-12-22
+  pass: 5
+  date: 2026-12-23
   product_owner: Agustin Camus
 
 # Thin slices: each one is a demoable, end-to-end increment (React UI -> Spring Boot API -> Postgres).
@@ -172,12 +172,17 @@ requirements:
     layers: [API, DB]
     size: S
     statement: >
-      The system shall store stops with a name and coordinates; a single stop may be served by more
-      than one operator so that it can act as a transfer point.
+      The system shall store stops with a name, coordinates and an optional short description, such as
+      "Main St, northbound side", that tells apart stops with the same name; a single stop may be served
+      by more than one operator so that it can act as a transfer point.
     depends_on: [FND-02]
     acceptance:
       - Given a stop served by two operators' routes, when either route is queried, then both reference the same stop record.
       - Given coordinates outside valid latitude/longitude ranges, when a stop is saved, then it is rejected.
+      - Given a stop without a description, when it is saved and no other stop has its name, then it is accepted.
+      - Given an existing stop, when another stop with the same name and a different description is saved, then it is accepted; if only one of the two has a description, that counts as different.
+      - Given an existing stop, when another stop with the same name and the same description is saved, then it is rejected.
+      - Given an existing stop without a description, when another stop with the same name and no description is saved, then it is rejected; a blank description counts as none.
 
   - id: NET-03
     title: Store operator routes
@@ -268,13 +273,14 @@ requirements:
     layers: [UI, API]
     size: S
     statement: >
-      As a rider, I want to enter an origin, a destination and either "leave now" or a departure time,
-      so that I can find trips that suit me.
+      As a rider, I want to enter an origin, a destination and either "leave now" or a departure date and
+      time, today or in the future, so that I can find trips that suit me.
     depends_on: [FND-01, NET-02]
     acceptance:
       - Given the search form, when origin and destination are the same stop, then the search is not submitted and an inline message explains why.
       - Given the search form, when origin or destination is empty, then the field is marked as required.
-      - Given a valid search, when it is submitted, then the request contains both stop IDs and the chosen departure time.
+      - Given a valid search for today or a future date, when it is submitted, then the request contains both stop IDs, the date and the time; for "leave now", these are the current date and time.
+      - Given the search form, when the chosen date is in the past, or is today with a time that has passed, then the search is not submitted and an inline message explains why.
 
   - id: PLN-02
     title: Find stops by name
@@ -402,6 +408,25 @@ requirements:
     acceptance:
       - Deferred this term to control scope; transfers happen only at shared stops.
     notes: Recorded deliberately as Won't (this term) to keep scope bounded.
+
+  - id: PLN-09
+    title: Show vehicle accessibility information
+    type: Functional
+    epic: PLN
+    slice: BL
+    priority: Could
+    actor: Rider
+    source: Rider
+    layers: [UI, API, DB]
+    size: M
+    statement: >
+      As a rider, I want to see accessibility information for the vehicle on each leg, such as wheelchair
+      access, so that I can choose a trip I am able to use.
+    depends_on: [PLN-03]
+    acceptance:
+      - Given a scheduled trip with accessibility information, when an itinerary that uses it is shown, then the leg shows that information.
+      - Given a scheduled trip without accessibility information, when an itinerary that uses it is shown, then the leg says that the information is not available.
+    notes: Not in the MVP (Q9, D17). This is about vehicles; the accessibility of the app's own screens is NFR-07.
 
   # ------------------------------------------------------------- Accounts & roles
   - id: ACC-01
