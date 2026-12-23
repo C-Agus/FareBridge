@@ -17,8 +17,8 @@ the owner (`C-Agus`) decides scope, reviews every PR and merges.
 
 ## Current state
 Slice S0 is done: local stack (FND-01), migrations (FND-02), CI (FND-03) and the PR process (FND-04).
-Slice S1 is in progress: operators, stops and routes (NET-01 to NET-03) are stored, but nothing exposes
-them yet. Next: schedules (NET-04). Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5
+Slice S1 is in progress: operators, stops, routes and scheduled trips (NET-01 to NET-04) are stored, but
+nothing exposes them yet. Next: integer cents (NFR-03) and fares (NET-05). Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5
 (S2 was split in D9); MVP = S0 through S3. Build S2c right after S2b: until S2c lands, confirmed
 bookings have no ledger entries.
 

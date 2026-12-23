@@ -1,4 +1,4 @@
-# Requirements elicitation — passes 1 to 3
+# Requirements elicitation — passes 1 to 4
 
 This document records the context behind the backlog: the problem, who the stakeholders are, how
 things work today versus with the platform, what is in and out of scope, the assumptions made,
@@ -169,9 +169,11 @@ These track how requirements change over time. Pass 1 is the baseline.
 | 1 | 2026-10-09 | 59 | 0 (no earlier pass to change from) | 59 |
 | 2 | 2026-12-21 | 0 | 16 re-sliced (S2 → S2a/S2b/S2c); no change to their text, priority or dependencies | 59 |
 | 3 | 2026-12-22 | 0 | 1 changed (NET-03: a route has one mode, and can't repeat a stop twice in a row) | 59 |
+| 4 | 2026-12-22 | 0 | 1 changed (NET-04: one time per stop, and trips may run past midnight) | 59 |
 
 Pass 2 also retired constraint C3 and added goal G1. Neither is a backlog requirement, so they
-aren't counted above. The reasons are in [decisions.md](decisions.md): D9 for pass 2, D13 for pass 3.
+aren't counted above. The reasons are in [decisions.md](decisions.md): D9 for pass 2, D13 for pass 3,
+D14 for pass 4.
 
 Later passes should record how many requirements were added and changed. Falling velocity and low
 volatility are the signal that requirements are stable enough to design and build against.
