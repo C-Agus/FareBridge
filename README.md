@@ -6,10 +6,10 @@ append-only ledger that reconciles to the cent.
 
 **Status:** requirements and design are done (59 requirements in thin, end-to-end slices).
 Slice S0 is done: the three tiers run together locally, the API applies its database migrations, and
-CI checks every pull request. Slice S1 is in progress: the API can store operators, stops, routes and
-scheduled trips, with no screens or endpoints for them yet. Built with an AI coding agent (Claude) under human
-review: every change is an issue, a branch and a pull request that the owner reviews and merges (see
-[CONTRIBUTING.md](CONTRIBUTING.md)).
+CI checks every pull request. Slice S1 is in progress: the API can store operators, stops, routes,
+scheduled trips and fares, with no screens or endpoints for them yet. Built with an AI coding agent
+(Claude) under human review: every change is an issue, a branch and a pull request that the owner
+reviews and merges (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 **Origin:** FareBridge began as a CEN4020 Software Engineering project at Florida State University
 (Fall 2026), where the requirements backlog in this repository was produced. It continues here as

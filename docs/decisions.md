@@ -195,3 +195,30 @@ changing the next row in the same statement, which OPS-04 will have to handle.
 rejects gaps, but not times missing from the end of the route, or a trip with none at all: a constraint
 rejects rows that are wrong, not rows that are absent. A trigger could, but would hide logic in the database
 (D13).
+
+## D15 — Money and fares: bigint cents with a currency, one fare per operator per date
+
+*2026-12-22.* **Decided**, for money (NFR-03) and operator fares (NET-05). The first five points are the
+owner's rules, the rest is the design:
+
+- **USD only (A3), but the currency code is always stored and returned with the amount.** **Why:** an amount
+  always says what it is, and a second currency would not mean guessing about old rows. **Cost:** a column that
+  holds the same value in every row for now.
+- **A fare of zero is allowed**, for a free shuttle. Only negative fares are rejected.
+- **One fare per operator per effective date.** A second one is rejected, not silently replaced. **Why:** the
+  fare in force on a date is never ambiguous, and a mistake can't overwrite a price unnoticed.
+- **Before an operator's first fare there is no fare**, and the lookup returns an empty result. **Why:** zero
+  would mean a free ride. **Cost:** callers such as PLN-05 must decide what to do without a fare.
+- **Past effective dates are allowed.** **Cost:** a backdated fare changes what the lookup says about past dates,
+  so a booking must keep its own copy of the fare it was charged (BKG-03).
+- **A money column is a `bigint` named `<what>_cents`, in a table with a required `currency` column.** **Why:**
+  whole cents are exact, and the name shows the unit. `numeric` is exact too, but allows fractions of a cent.
+  **Cost:** dividing by 100 for display, and all amounts in a row share one currency.
+- **A test checks the convention on the real schema.** Any floating-point, `numeric` or `money` column must be
+  listed in the test as not being money, as the stop coordinates are. **Why:** a name alone can't reveal a money
+  column that ignores the convention. **Cost:** an amount hidden in another type, such as `price integer`, text
+  or JSON, is left for review to catch.
+- **In Java and JSON, money is one type, `Money`: whole cents and a currency.** It can be negative, because
+  ledger reversals may need that (SET-05), so the rule against negative fares belongs to fares.
+- **A fare has a start date and no end date.** It applies until the operator's next fare. **Why:** two dates could
+  leave gaps or overlap, and one can't. **Cost:** a fare can't simply end.

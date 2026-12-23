@@ -14,7 +14,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.DataIntegrityViolationException;
 
 /**
- * NET-01 to NET-04: the database rejects bad rows by itself. These tests use SQL directly, without the Java
+ * NET-01 to NET-05: the database rejects bad rows by itself. These tests use SQL directly, without the Java
  * checks, and name the constraint or required column that must do the rejecting. The rules that only Java
  * enforces are listed in D13 and D14 (docs/decisions.md).
  */
@@ -234,6 +234,35 @@ class NetworkConstraintsTest extends NetworkTest {
         run(insertTime("4", "1", "2", "1440", "1439"));
 
         assertThat(rowsIn("stop_times WHERE trip_id IN (2, 4)")).isEqualTo(3);
+    }
+
+    /** NET-05, criterion 2 (a negative fare), and the other fare rules. Operator 1 has a fare from 1 Sep. */
+    @ParameterizedTest
+    @CsvSource(quoteCharacter = '"', value = {
+        "1,    '2026-11-01', -1,   'USD', operator_fares_amount_not_negative",
+        "1,    '2026-11-01', 150,  'EUR', operator_fares_currency_supported",
+        "1,    '2026-11-01', 150,  'usd', operator_fares_currency_supported",
+        "1,    '2026-09-01', 175,  'USD', operator_fares_pkey",
+        "99,   '2026-11-01', 150,  'USD', operator_fares_operator_fkey",
+        "NULL, '2026-11-01', 150,  'USD', column \"operator_id\"",
+        "1,    NULL,         150,  'USD', column \"effective_from\"",
+        "1,    '2026-11-01', NULL, 'USD', column \"amount_cents\"",
+        "1,    '2026-11-01', 150,  NULL,  column \"currency\""
+    })
+    void rejectsBadFares(String operatorId, String date, String cents, String currency, String rejectedBy) {
+        run("INSERT INTO operator_fares VALUES (1, '2026-09-01', 150, 'USD')");
+
+        assertRejected(
+                "INSERT INTO operator_fares VALUES (%s, %s, %s, %s)".formatted(operatorId, date, cents, currency),
+                rejectedBy);
+    }
+
+    /** NET-05: a zero fare, and another operator's fare from the same date. */
+    @Test
+    void acceptsAZeroFareAndTheSameDateForAnotherOperator() {
+        run("INSERT INTO operator_fares VALUES (1, '2026-09-01', 0, 'USD'), (2, '2026-09-01', 150, 'USD')");
+
+        assertThat(rowsIn("operator_fares")).isEqualTo(2);
     }
 
     /** Trips 1 to 3 run on route 1. Trip 3 has a time at all 4 positions, trip 2 has none. */
