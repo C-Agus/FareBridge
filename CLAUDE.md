@@ -17,8 +17,9 @@ the owner (`C-Agus`) decides scope, reviews every PR and merges.
 
 ## Current state
 Slice S0 is done: local stack (FND-01), migrations (FND-02), CI (FND-03) and the PR process (FND-04).
-Slice S1 is in progress: operators, stops, routes and scheduled trips (NET-01 to NET-04) are stored, but
-nothing exposes them yet. Next: integer cents (NFR-03) and fares (NET-05). Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5
+Slice S1 is in progress: operators, stops, routes, scheduled trips and fares (NET-01 to NET-05) are stored, but
+nothing exposes them yet. NFR-03 stays open until PLN-03 tests money in a real response. Next: the seeded
+town (NET-06). Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5
 (S2 was split in D9); MVP = S0 through S3. Build S2c right after S2b: until S2c lands, confirmed
 bookings have no ledger entries.
 
@@ -51,6 +52,9 @@ API tests that need a database use `TestDatabase`, which creates a temporary one
 - Data access is plain SQL through Spring's `JdbcClient`. No JPA/Hibernate (D13).
 - Enforce rules in PostgreSQL where a constraint can express them, with named constraints, and check them in
   Java too, so that bad input gives a `ValidationException` instead of a raw SQL error. Test both.
+- Money columns are `bigint`, named `<what>_cents`, in a table with a `currency text NOT NULL` column that a named
+  `CHECK` limits to USD (D15). `MoneyColumnsTest` inspects the migrated schema and also fails for any other column that can
+  hold a fraction, unless it is on its list of columns that aren't money. In Java and JSON, use `Money`.
 
 ## Backlog tooling
 ```bash
