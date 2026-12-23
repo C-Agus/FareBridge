@@ -162,3 +162,36 @@ mode, a route has at least two stops, and positions have no gaps. A trigger coul
 hide logic in the database, so SQL that bypasses the API can break these three. The repeat rule compares
 neighbouring positions, so it relies on there being no gaps. Java is also slightly stricter about names
 made only of unusual whitespace.
+
+## D14 — Scheduled trips: minutes after midnight, one time per stop, order enforced by the database
+
+*2026-12-22.* **Decided**, for scheduled trips (NET-04). The first two points are a change request to NET-04:
+
+- **Trips may run past midnight.** Each time is stored as whole minutes after midnight of the day the trip
+  starts, so 00:10 the next day is 1450, and the running days refer to the day the trip starts. **Why:** times
+  keep increasing along the route, so comparing and subtracting them needs no special case at midnight.
+  **Cost:** 1450 has to be turned into 00:10 for display, and a search just after midnight must also look at
+  the previous day's trips (PLN-03).
+- **One time per stop**, which is the arrival time at the last stop. **Why:** the demo town needs no waiting
+  times. **Cost:** a vehicle that waits at a stop can't be described.
+- **Times are local to the town, with no time zones.** **Why:** there is one town (A1). **Cost:** on the nights
+  when clocks change, times after the change can be an hour off.
+- **No calendar exceptions**, such as holidays or one-off cancellations. **Cost:** a trip is offered on every
+  date that falls on one of its running days.
+- **Running days are seven yes/no columns.** **Why:** a row can't hold an unknown or repeated day, and one
+  `CHECK` enforces that there is at least one. A separate table of days couldn't enforce that. **Cost:**
+  looking up a weekday means picking a column.
+- **Stop times attach to (route, position)**, not to a stop (D13). Each also stores its trip's route, and two
+  foreign keys share that column, so PostgreSQL guarantees that the position is on the trip's own route.
+
+**"Strictly increasing" can be enforced by PostgreSQL.** A `CHECK` sees only one row, so each stop time also
+stores the time at the previous position. A `CHECK` compares the two, and a foreign key from the table to
+itself keeps the copy equal to the original. The same key means that no position can be skipped. **Why:**
+bookings and searches will rely on this order, and it holds even for SQL that bypasses the API. **Cost:** one
+redundant column, and changing one time of a saved trip means changing the next row too, which OPS-04 will
+have to handle, for example by rewriting the trip's times.
+
+**"Every position has a time" is only partly enforced by PostgreSQL**, so Java enforces it. The database
+rejects gaps, but not times missing from the end of the route, or a trip with none at all: a constraint
+rejects rows that are wrong, not rows that are absent. A trigger could, but would hide logic in the database
+(D13).

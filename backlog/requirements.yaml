@@ -1,4 +1,4 @@
-# Product backlog — elicitation pass 3
+# Product backlog — elicitation pass 4
 #
 # Single source of truth for the backlog. docs/backlog.md, docs/dependencies.md
 # and backlog/backlog.csv are generated from this file by tools/build_backlog.py.
@@ -6,7 +6,7 @@
 
 meta:
   project: FareBridge
-  pass: 3
+  pass: 4
   date: 2026-12-22
   product_owner: Agustin Camus
 
@@ -211,12 +211,14 @@ requirements:
     layers: [API, DB]
     size: M
     statement: >
-      The system shall store scheduled trips for each route, with a departure time at every stop and
-      the days of the week the trip runs.
+      The system shall store scheduled trips for each route, with one time at every stop (at the last
+      stop, the arrival time) and the days of the week on which the trip starts. A trip may run past
+      midnight.
     depends_on: [NET-03]
     acceptance:
       - Given a scheduled trip whose stop times are not strictly increasing along the route, when it is saved, then it is rejected.
       - Given a trip that runs Monday to Friday, when trips for a Saturday are requested, then it is not returned.
+      - Given a trip that starts on a Friday at 23:50 and arrives at 00:10, when it is saved, then it is accepted, and it is returned for that Friday but not for the Saturday.
 
   - id: NET-05
     title: Store operator fares
