@@ -214,10 +214,10 @@ owner's rules, the rest is the design:
 - **A money column is a `bigint` named `<what>_cents`, in a table with a required `currency` column.** **Why:**
   whole cents are exact, and the name shows the unit. `numeric` is exact too, but allows fractions of a cent.
   **Cost:** dividing by 100 for display, and all amounts in a row share one currency.
-- **A test checks the convention on the real schema.** Any other column that can hold a fraction must be listed
-  in the test as not being money, as the stop coordinates are. **Why:** a name alone can't reveal a money column
-  that ignores the convention. **Cost:** a whole-number column with a misleading name, such as `price integer`,
-  is left for review to catch.
+- **A test checks the convention on the real schema.** Any floating-point, `numeric` or `money` column must be
+  listed in the test as not being money, as the stop coordinates are. **Why:** a name alone can't reveal a money
+  column that ignores the convention. **Cost:** an amount hidden in another type, such as `price integer`, text
+  or JSON, is left for review to catch.
 - **In Java and JSON, money is one type, `Money`: whole cents and a currency.** It can be negative, because
   ledger reversals may need that (SET-05), so the rule against negative fares belongs to fares.
 - **A fare has a start date and no end date.** It applies until the operator's next fare. **Why:** two dates could

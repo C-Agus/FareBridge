@@ -53,8 +53,9 @@ API tests that need a database use `TestDatabase`, which creates a temporary one
 - Enforce rules in PostgreSQL where a constraint can express them, with named constraints, and check them in
   Java too, so that bad input gives a `ValidationException` instead of a raw SQL error. Test both.
 - Money columns are `bigint`, named `<what>_cents`, in a table with a `currency text NOT NULL` column that a named
-  `CHECK` limits to USD (D15). `MoneyColumnsTest` inspects the migrated schema and also fails for any other column that can
-  hold a fraction, unless it is on its list of columns that aren't money. In Java and JSON, use `Money`.
+  `CHECK` limits to USD (D15). `MoneyColumnsTest` checks this on the migrated schema, and also fails for any
+  floating-point, `numeric` or `money` column that isn't on its list of columns that aren't money. In Java and
+  JSON, use `Money`.
 
 ## Backlog tooling
 ```bash

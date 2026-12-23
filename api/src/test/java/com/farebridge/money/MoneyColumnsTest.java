@@ -19,11 +19,11 @@ import org.junit.jupiter.params.provider.CsvSource;
 /**
  * NFR-03, criterion 1: checks every table of the real schema, after all migrations, against the money
  * convention in CLAUDE.md. A money column is a bigint named {@code ..._cents}, in a table with a required
- * text column named {@code currency}.
+ * text column named {@code currency} that has a CHECK.
  *
- * <p>A name can't reveal a money column that ignores the convention, so any column that can hold a fraction
- * must also be listed here as not being money. A whole-number column with a misleading name, such as
- * {@code price integer}, is the one case left for review to catch.
+ * <p>A name can't reveal a money column that ignores the convention, so any floating-point, numeric or money
+ * column must also be listed here as not being money. Review still has to catch amounts that hide in other
+ * types, such as {@code price integer}, text or JSON, and what the CHECK on the currency says.
  */
 class MoneyColumnsTest {
 
@@ -42,14 +42,23 @@ class MoneyColumnsTest {
             SELECT name || ' can hold fractions' FROM columns
             WHERE type IN ('float4', 'float8', 'numeric', 'money') AND name NOT IN (%s)
             UNION ALL
+            SELECT name || ' must say which amount it is' FROM columns WHERE column_name = 'cents'
+            UNION ALL
             SELECT name || ' is not a bigint' FROM columns
-            WHERE column_name LIKE '%%\\_cents' AND data_type <> 'bigint'
+            WHERE column_name ~ '(^|_)cents$' AND data_type <> 'bigint'
             UNION ALL
             SELECT name || ' has no required currency' FROM columns amount
-            WHERE column_name LIKE '%%\\_cents' AND NOT EXISTS (
+            WHERE column_name ~ '(^|_)cents$' AND NOT EXISTS (
                 SELECT FROM columns c
                 WHERE c.table_schema = amount.table_schema AND c.table_name = amount.table_name
                   AND c.column_name = 'currency' AND c.data_type = 'text' AND c.is_nullable = 'NO')
+            UNION ALL
+            SELECT name || ' has a currency without a CHECK' FROM columns amount
+            WHERE column_name ~ '(^|_)cents$' AND NOT EXISTS (
+                SELECT FROM pg_constraint k
+                JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
+                WHERE k.contype = 'c' AND a.attname = 'currency'
+                  AND k.conrelid = format('%%I.%%I', amount.table_schema, amount.table_name)::regclass)
             """.formatted(NOT_MONEY);
 
     private static final TestDatabase DATABASE = new TestDatabase();
@@ -87,6 +96,9 @@ class MoneyColumnsTest {
         "\"fee_cents bigint[], currency text NOT NULL\",         bad.fee_cents is not a bigint",
         "\"fee_cents bigint\",                                   bad.fee_cents has no required currency",
         "\"fee_cents bigint, currency text\",                    bad.fee_cents has no required currency",
+        "\"fee_cents bigint, currency text NOT NULL\",           bad.fee_cents has a currency without a CHECK",
+        "\"cents bigint, currency text NOT NULL\",               bad.cents must say which amount it is",
+        "\"cents integer\",                                      bad.cents is not a bigint",
         "\"fee real, currency text NOT NULL\",                   bad.fee can hold fractions",
         "\"fee money, currency text NOT NULL\",                  bad.fee can hold fractions",
         "\"fees numeric[], currency text NOT NULL\",             bad.fees can hold fractions"

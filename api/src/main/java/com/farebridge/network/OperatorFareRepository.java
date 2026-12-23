@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Currency;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -47,6 +48,8 @@ public class OperatorFareRepository {
      * no fare yet on that date, or doesn't exist. Empty never means free: a free ride is a fare of zero.
      */
     public Optional<OperatorFare> findInForce(long operatorId, LocalDate date) {
+        // In SQL a missing date would match nothing, which would look like "no fare yet".
+        Objects.requireNonNull(date, "date");
         return jdbc.sql("""
                         SELECT operator_id, effective_from, amount_cents, currency
                         FROM operator_fares

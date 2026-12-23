@@ -3,6 +3,7 @@ package com.farebridge.network;
 import static com.farebridge.network.TransportMode.BUS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import com.farebridge.money.Money;
 import java.time.LocalDate;
@@ -51,6 +52,12 @@ class OperatorFareRepositoryTest extends NetworkTest {
         saveFare(cityBus, SEP_1, 150);
 
         assertThat(fares.findInForce(cityBus, SEP_1.minusDays(1))).isEmpty();
+    }
+
+    /** NET-05: a caller's mistake must not look like "no fare yet". */
+    @Test
+    void theLookupNeedsADate() {
+        assertThatNullPointerException().isThrownBy(() -> fares.findInForce(cityBus, null));
     }
 
     /** NET-05: a free shuttle. */
