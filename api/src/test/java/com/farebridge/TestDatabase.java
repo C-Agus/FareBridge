@@ -12,23 +12,23 @@ import java.util.UUID;
  * <p>The server is the one from {@code docker compose up -d --wait db} unless TEST_DB_SERVER, DB_USER and
  * DB_PASSWORD say otherwise. Tests never touch the development database on that server.
  */
-final class TestDatabase implements AutoCloseable {
+public final class TestDatabase implements AutoCloseable {
 
-    static final String USER = env("DB_USER", "farebridge");
-    static final String PASSWORD = env("DB_PASSWORD", "farebridge");
+    public static final String USER = env("DB_USER", "farebridge");
+    public static final String PASSWORD = env("DB_PASSWORD", "farebridge");
     private static final String SERVER = env("TEST_DB_SERVER", "jdbc:postgresql://localhost:5432/");
 
     private final String name = "test_" + UUID.randomUUID().toString().replace("-", "");
 
-    TestDatabase() {
+    public TestDatabase() {
         onServer("CREATE DATABASE " + name);
     }
 
-    String url() {
+    public String url() {
         return SERVER + name;
     }
 
-    Connection connect() throws SQLException {
+    public Connection connect() throws SQLException {
         return DriverManager.getConnection(url(), USER, PASSWORD);
     }
 
