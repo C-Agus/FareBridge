@@ -311,3 +311,34 @@ and the wording are proposals, reviewed in the same pull request:
 
 This makes the accounts slice larger: S2a goes from 5 to 9 requirements. It doesn't make the project secure by
 itself. It covers the gaps found in this review.
+
+## D19 — Trip search API: the request says when, fares follow the boarding date, one shape for itineraries
+
+*2026-12-24.* **Decided**, for stop suggestions (PLN-02), the trip search (PLN-03, PLN-05, PLN-06), stop
+descriptions (NET-02) and errors (NFR-09). The first seven points are the owner's rules, the rest is the design:
+
+- **The request carries the date and time, and the API never uses its own clock to decide what "now" is.** **Why:**
+  the server runs in UTC, and times are local to the town (D14). **Cost:** the API can't tell that a date is in the
+  past, so it answers. Refusing one is up to the search form (PLN-01, D17), and later to checkout.
+- **The search covers three hours, both ends included, and can cross midnight.** A search just after midnight also
+  finds trips that started the day before.
+- **A leg is priced at the fare in force on the date the rider boards it**, also when the trip started the day
+  before. This makes "travel date" in PLN-05 precise. **Why:** it is the date the rider sees on the leg. **Cost:** two
+  riders on one trip can pay different fares if a new one starts at midnight.
+- **A trip whose operator has no fare on that date is not offered**, now also a criterion of PLN-03. **Why:** without
+  a price it can't be sold, and it must never look free. **Cost:** nothing tells the operator why its trips are missing.
+- **Results are sorted by earliest arrival, then by the later departure**, which means less time on the way.
+- **An itinerary is a list of legs with a fare each and a total**, although there is only one leg for now. **Why:**
+  PLN-04 can add legs without changing the format. The total is calculated from the legs, never kept beside them, so the
+  two can't disagree.
+- **No matching trips is an empty list, not an error.**
+- **On a loop, each trip is listed once**, with the earliest arrival within the window and the latest departure that
+  makes it. **Why:** it follows the sorting rule. **Cost:** another way to ride the same trip isn't shown.
+- **The search works back from the boarding date to the day the trip started**, by dividing the stop's minutes by
+  1440. **Why:** yesterday's trips, tomorrow's and trips of more than a day need no special case.
+- **PostgreSQL decides whether two stops are too alike.** A unique constraint covers name and description, and treats
+  two missing descriptions as equal. A description never has spaces at its ends. **Why:** two saves at the same moment
+  can't both pass. **Cost:** capitals count as a difference, so "Main St" and "main st" can both exist.
+- **An error is a `code` and a `message`.** Bad input is status 400, also for an unknown stop, so 404 always means that
+  the address itself is wrong. **Cost:** Tomcat refuses a request that isn't valid HTTP, such as a raw `|` in the
+  address, before our code sees it. It answers with a plain HTML page, without details.

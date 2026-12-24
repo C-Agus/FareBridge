@@ -314,12 +314,14 @@ requirements:
     size: L
     statement: >
       As a rider, I want to see direct trips on a single operator between my two stops, with departure
-      and arrival times, operator, mode and fare, so that I can choose one.
+      and arrival times, operator, mode and fare, so that I can choose one. A trip whose operator has no
+      fare on the date I would board is not offered.
     depends_on: [PLN-01, NET-04, NET-05]
     acceptance:
       - Given a direct scheduled trip departing within three hours of the requested time, when the rider searches, then it is listed with departure time, arrival time, operator, mode and fare.
       - Given several itineraries, when results are shown, then they are sorted by earliest arrival.
       - Given an operator whose status is suspended, when the rider searches, then that operator's trips are not returned.
+      - Given an operator with no fare in force on the date the rider would board, when the rider searches, then that operator's trips are not returned.
 
   - id: PLN-04
     title: Return itineraries that transfer between operators
@@ -353,7 +355,7 @@ requirements:
     size: S
     statement: >
       The system shall calculate an itinerary's total fare as the sum of each leg's fare, using each
-      operator's fare in force on the travel date.
+      operator's fare in force on the date the rider boards that leg.
     depends_on: [NET-05, PLN-03]
     acceptance:
       - Given legs on Operator A ($2.00) and Operator B ($1.50), when the itinerary fare is calculated, then the total is $3.50.

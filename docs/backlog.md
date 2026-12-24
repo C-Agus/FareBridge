@@ -323,7 +323,7 @@ As a rider, I want stop suggestions as I type a stop name, each with its descrip
 
 ### PLN-03 · Return single-operator itineraries
 
-As a rider, I want to see direct trips on a single operator between my two stops, with departure and arrival times, operator, mode and fare, so that I can choose one.
+As a rider, I want to see direct trips on a single operator between my two stops, with departure and arrival times, operator, mode and fare, so that I can choose one. A trip whose operator has no fare on the date I would board is not offered.
 
 | Type | Priority | Slice | Epic | Actor | Source | Layers | Size |
 |---|---|---|---|---|---|---|---|
@@ -337,12 +337,13 @@ As a rider, I want to see direct trips on a single operator between my two stops
 1. Given a direct scheduled trip departing within three hours of the requested time, when the rider searches, then it is listed with departure time, arrival time, operator, mode and fare.
 2. Given several itineraries, when results are shown, then they are sorted by earliest arrival.
 3. Given an operator whose status is suspended, when the rider searches, then that operator's trips are not returned.
+4. Given an operator with no fare in force on the date the rider would board, when the rider searches, then that operator's trips are not returned.
 
 <a id="pln-05"></a>
 
 ### PLN-05 · Calculate itinerary fare
 
-The system shall calculate an itinerary's total fare as the sum of each leg's fare, using each operator's fare in force on the travel date.
+The system shall calculate an itinerary's total fare as the sum of each leg's fare, using each operator's fare in force on the date the rider boards that leg.
 
 | Type | Priority | Slice | Epic | Actor | Source | Layers | Size |
 |---|---|---|---|---|---|---|---|

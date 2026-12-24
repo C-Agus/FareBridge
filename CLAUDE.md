@@ -18,9 +18,9 @@ the owner (`C-Agus`) decides scope, reviews every PR and merges.
 ## Current state
 Slice S0 is done: local stack (FND-01), migrations (FND-02), CI (FND-03) and the PR process (FND-04).
 Slice S1 is in progress. Operators, stops, routes, scheduled trips and fares (NET-01 to NET-05) are stored, and
-`docker compose up` loads a demo town (NET-06, `DemoNetwork`), but nothing exposes them yet. The NET epic is built
-except for the stop description that D17 added to NET-02. NFR-03 stays open until PLN-03 tests money in a real
-response. Next: NFR-09, then PLN-01 with NFR-07 and the NET-02 description.
+`docker compose up` loads a demo town (NET-06, `DemoNetwork`). The API finds stops (`GET /api/stops`) and direct trips
+(`GET /api/itineraries`), with fares (PLN-05) and one error format (NFR-09). PLN-02, PLN-03 and PLN-06 stay open until
+the rider screens show them. Next: PLN-01 with NFR-07 and the screens for those three.
 Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5 (S2 was split in D9); MVP = S0 through S3. Build S2c right after S2b: until S2c lands, confirmed
 bookings have no ledger entries.
 
@@ -58,6 +58,12 @@ loads only with `farebridge.load-demo-network` on (D16).
   `CHECK` limits to USD (D15). `MoneyColumnsTest` checks this on the migrated schema, and also fails for any
   floating-point, `numeric` or `money` column that isn't on its list of columns that aren't money. In Java and
   JSON, use `Money`.
+
+- Errors are always `ApiError`: a `code` and a `message` (NFR-09). For bad input to an endpoint, throw
+  `BadRequestException`; its message reaches the client. Anything unexpected becomes a 500 without details, which are
+  in the log. No endpoint saves data yet, so `ValidationException` isn't mapped: the first one that does must do it.
+- The API never asks its own clock what "now" is: it runs in UTC, and times are local to the town (D14, D19).
+- Endpoint tests extend `ApiTest`, which sends real HTTP requests.
 
 ## Backlog tooling
 ```bash

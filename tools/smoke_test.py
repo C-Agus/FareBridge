@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start the whole stack with Docker and check it end to end (FND-01, NET-06).
+"""Start the whole stack with Docker and check it end to end (FND-01, NET-06, PLN-02, PLN-03).
 
 Usage:
     python tools/smoke_test.py
@@ -72,6 +72,19 @@ def is_home_page(answer: tuple[int, str]) -> bool:
     return status == 200 and "<html" not in body[:200]
 
 
+def suggests_library_and_clinic(answer: tuple[int, str]) -> bool:
+    return answer[0] == 200 and [s["name"] for s in json.loads(answer[1])["stops"]] == ["Library", "Clinic"]
+
+
+def finds_the_nine_oh_five_bus(answer: tuple[int, str]) -> bool:
+    """The first of six buses, with the fare as whole cents."""
+    if answer[0] != 200:
+        return False
+    itineraries = json.loads(answer[1])["itineraries"]
+    return (len(itineraries) == 6 and itineraries[0]["legs"][0]["departure"] == "2027-01-04T09:05:00"
+            and itineraries[0]["total"] == {"cents": 200, "currency": "USD"})
+
+
 def expect(what: str, path: str, ok, seconds: int) -> None:
     deadline = time.monotonic() + seconds
     while not ok(answer := get(path)):
@@ -109,6 +122,10 @@ def main() -> int:
         expect("FND-01.1  database, API and web client start with one command", "/api/health", is_up, 120)
         expect("FND-01.2  the home page and its script are served", "/", is_home_page, 10)
         expect_demo_operators(30)
+        # Two of the examples in the README.
+        expect("PLN-02    the demo stops are suggested", "/api/stops?name=li", suggests_library_and_clinic, 10)
+        expect("PLN-03    a demo trip is found", "/api/itineraries?from=1&to=2&date=2027-01-04&time=09:00",
+               finds_the_nine_oh_five_bus, 10)
         compose("stop", "api")
         expect("FND-01.3  with the API stopped, health answers 502", "/api/health", lambda a: a[0] == 502, 30)
         expect("FND-01.3  with the API stopped, the home page still loads", "/", is_home_page, 10)
