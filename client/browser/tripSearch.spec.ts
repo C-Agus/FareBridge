@@ -43,8 +43,10 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByText('API status: UP')).toBeVisible()
 })
 
+const field = (page: Page, label: string) => page.getByLabel(`${label} (required)`, { exact: true })
+
 async function pick(page: Page, label: string, name: string) {
-  await page.getByLabel(label, { exact: true }).fill(name)
+  await field(page, label).fill(name)
   await page.getByRole('option').first().click()
 }
 
@@ -58,18 +60,18 @@ async function searchHomeToCampus(page: Page) {
 const STATES: Record<string, (page: Page) => Promise<void>> = {
   'the empty form': async () => {},
   'open suggestions': async (page) => {
-    await page.getByLabel('From', { exact: true }).fill('ma')
+    await field(page, 'From').fill('ma')
     await expect(page.getByRole('option')).toHaveCount(2)
     await page.keyboard.press('ArrowDown')
   },
   'a long list of long suggestions': async (page) => {
-    await page.getByLabel('From', { exact: true }).fill('long')
+    await field(page, 'From').fill('long')
     await expect(page.getByRole('option')).toHaveCount(11)
     // It scrolls down, never sideways.
     expect(await page.getByRole('listbox').evaluate((list) => list.scrollWidth - list.clientWidth)).toBe(0)
   },
   'no matching stops': async (page) => {
-    await page.getByLabel('From', { exact: true }).fill('zzz')
+    await field(page, 'From').fill('zzz')
     await expect(page.getByText('No matching stops')).toBeVisible()
   },
   'form errors': async (page) => {
@@ -142,22 +144,22 @@ test('NFR-07, criterion 3: the whole search works with only the keyboard', async
   answerWith([])
 
   await press('Tab')
-  expect(await focused(page)).toBe('From')
+  expect(await focused(page)).toBe('From (required)')
   await page.keyboard.type('ho')
   await expect(page.getByRole('option')).toHaveCount(1)
   await press('Escape')
   await expect(page.getByRole('option')).toHaveCount(0)
   await press('ArrowDown') // Opens the list again, on its first stop.
   await press('Enter')
-  await expect(page.getByLabel('From', { exact: true })).toHaveValue(HOME.name)
+  await expect(field(page, 'From')).toHaveValue(HOME.name)
 
   await press('Tab')
-  expect(await focused(page)).toBe('To')
+  expect(await focused(page)).toBe('To (required)')
   await page.keyboard.type('cam')
   await expect(page.getByRole('option')).toHaveCount(1)
   await press('ArrowDown')
   await press('Enter')
-  await expect(page.getByLabel('To', { exact: true })).toHaveValue(CAMPUS.name)
+  await expect(field(page, 'To')).toHaveValue(CAMPUS.name)
 
   await press('Tab')
   expect(await focused(page)).toBe('Leave now')
@@ -168,14 +170,14 @@ test('NFR-07, criterion 3: the whole search works with only the keyboard', async
 
   // The browser's own date and time fields have a tab stop for each part.
   await press('Tab')
-  expect(await focused(page)).toBe('Date')
+  expect(await focused(page)).toBe('Date (required)')
   await page.keyboard.type('01052027')
   await expect(page.getByLabel('Date')).toHaveValue('2027-01-05')
-  while ((await focused(page)) === 'Date') await press('Tab')
-  expect(await focused(page)).toBe('Time')
+  while ((await focused(page)) === 'Date (required)') await press('Tab')
+  expect(await focused(page)).toBe('Time (required)')
   await page.keyboard.type('1015PM')
   await expect(page.getByLabel('Time')).toHaveValue('22:15')
-  while ((await focused(page)) === 'Time') await press('Tab')
+  while ((await focused(page)) === 'Time (required)') await press('Tab')
   expect(await focused(page)).toBe('Find trips')
 
   await press('Enter')
@@ -199,7 +201,7 @@ test('NFR-07, criterion 3: Tab leaves a list that scrolls, and closes it', async
   await page.keyboard.type('oak')
   await expect(page.getByRole('option')).toHaveCount(10)
   await page.keyboard.press('Tab')
-  expect(await focused(page)).toBe('To')
+  expect(await focused(page)).toBe('To (required)')
   await expect(page.getByRole('option')).toHaveCount(0)
 })
 
@@ -207,7 +209,7 @@ test('NFR-07, criterion 3: after a mistake, the keyboard is at the first field t
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   await expect(page.locator('.field-error')).toHaveCount(2)
-  expect(await focused(page)).toBe('From')
+  expect(await focused(page)).toBe('From (required)')
 })
 
 test('PLN-01, criterion 3: "leave now" is the time in the town, not on the device', async ({ page }) => {

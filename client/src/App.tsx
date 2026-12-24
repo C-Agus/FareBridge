@@ -18,7 +18,7 @@ export function App() {
         <TripSearch />
       </main>
       <footer>
-        <p role="status">{describe(health)}</p>
+        <p aria-live="polite">{describe(health)}</p>
       </footer>
     </>
   )

@@ -39,7 +39,15 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label)
+const field = (label: string) =>
+  screen.getByLabelText<HTMLInputElement>(label.startsWith('Leave') ? label : `${label} (required)`)
+/** What a screen reader says for each trip. The drawing of it is only for the eye. */
+const spokenTrips = () =>
+  screen.getAllByRole('listitem').map((item) => {
+    const copy = item.cloneNode(true) as HTMLElement
+    copy.querySelectorAll('[aria-hidden=true]').forEach((hidden) => hidden.remove())
+    return copy.textContent
+  })
 const type = (label: string, text: string) => fireEvent.change(field(label), { target: { value: text } })
 const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Find trips' }))
 const heading = (name: string | RegExp) => screen.findByRole('heading', { name })
@@ -202,8 +210,9 @@ describe('PLN-01: enter a trip search', () => {
     render(<TripSearch />)
     await pickHomeToCampus()
     submit()
-    expect(screen.getByText('Searching…')).toBeTruthy()
     await waitFor(() => expect(itineraries).toHaveBeenCalled())
+    expect(screen.queryByText('Searching…')).toBeNull() // Only a slow search says so.
+    expect(await screen.findByText('Searching…')).toBeTruthy()
     type('To', 'Clin')
     expect(signal?.aborted).toBe(true)
     expect(screen.queryByText('Searching…')).toBeNull()
@@ -322,11 +331,22 @@ describe('PLN-03: show direct trips', () => {
     await pickHomeToCampus()
     submit()
     await heading('1 direct trip found')
-    const item = screen.getByRole('listitem').textContent
-    for (const text of ['Leaves 9:05 AM', 'Arrives 9:32 AM', '27 min', 'Willowbend Bus', 'Fare $2.00']) {
-      expect(item).toContain(text)
+    const drawing = screen.getByRole('listitem').querySelector('.legs')?.textContent
+    for (const text of ['9:05 AM', 'Home', '27 min', 'Willowbend Bus', '9:32 AM', 'Campus']) {
+      expect(drawing).toContain(text)
     }
     expect(within(screen.getByRole('listitem')).getByText('Bus')).toBeTruthy()
+    expect(within(screen.getByRole('listitem')).getByText('$2.00')).toBeTruthy()
+  })
+
+  it('NFR-07: a screen reader hears each trip as sentences, once', async () => {
+    render(<TripSearch />)
+    await pickHomeToCampus()
+    submit()
+    await heading('1 direct trip found')
+    expect(spokenTrips()).toEqual([
+      'Leaves Home at 9:05 AM, arrives at Campus at 9:32 AM. Bus by Willowbend Bus, 27 min. Fare $2.00.',
+    ])
   })
 
   it('criterion 2: keeps the API’s order, which is by earliest arrival', async () => {
@@ -340,7 +360,7 @@ describe('PLN-03: show direct trips', () => {
     await pickHomeToCampus()
     submit()
     await heading('2 direct trips found')
-    const fares = screen.getAllByRole('listitem').map((item) => /\$[\d.]+/.exec(item.textContent)?.[0])
+    const fares = screen.getAllByRole('listitem').map((item) => /\$\d+\.\d\d/.exec(item.textContent)?.[0])
     expect(fares).toEqual(['$1.25', '$2.00'])
   })
 
@@ -356,11 +376,12 @@ describe('PLN-03: show direct trips', () => {
     leaveAt('2027-01-04', '23:00')
     submit()
     await heading('2 direct trips found')
-    const [first, second] = screen.getAllByRole('listitem').map((item) => item.textContent)
-    expect(first).toContain('Leaves 11:50 PMHome')
-    expect(first).toContain('Arrives 12:10 AM (next day)')
-    expect(second).toContain('Leaves 12:20 AM (next day)')
-    expect(second).toContain('Arrives 12:40 AM (next day)')
+    const drawings = screen.getAllByRole('listitem').map((item) => item.querySelector('.legs')?.textContent)
+    expect(drawings[0]).toMatch(/^11:50 PMHome.*12:10 AM \(next day\)Campus$/)
+    expect(drawings[1]).toMatch(/^12:20 AM \(next day\)Home.*12:40 AM \(next day\)Campus$/)
+    const spoken = spokenTrips()
+    expect(spoken[0]).toContain('Leaves Home at 11:50 PM, arrives at Campus at 12:10 AM (next day).')
+    expect(spoken[1]).toContain('Leaves Home at 12:20 AM (next day), arrives at Campus at 12:40 AM (next day).')
   })
 
   it('PLN-05: shows the total of the itinerary, as the API calculated it', async () => {

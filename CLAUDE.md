@@ -75,6 +75,8 @@ loads only with `farebridge.load-demo-network` on (D16).
 - Town dates and times stay text (`townTime.ts`). Never use a `Date` in the device's time zone. Money is formatted by
   `formatMoney`, without floating point.
 - Plain CSS in `styles.css`, with the colours as variables.
+- For screen readers: say "(required)" in the label, announce changes with `aria-live="polite"` and not `role="status"`
+  (Orca reads an empty one as "statusbar"), and give a drawing `aria-hidden` and a sentence beside it (D20).
 - Every screen and each of its states gets a check in `browser/` (NFR-07): an axe scan, the 360-pixel width, and the
   main task with only the keyboard. Behaviour is tested in `src/` with Vitest.
 

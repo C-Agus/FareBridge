@@ -68,13 +68,13 @@ export function Results({ outcome, onSearchLater }: { outcome: Outcome; onSearch
           {itineraries.map((itinerary, index) => (
             // The list never changes after it is shown, and an itinerary has no ID.
             <li key={index} className="itinerary">
-              <div className="legs">
+              <p className="visually-hidden">{inWords(itinerary, search)}</p>
+              <div className="legs" aria-hidden="true">
                 {itinerary.legs.map((leg, position) => (
                   <LegStrip key={position} leg={leg} search={search} />
                 ))}
               </div>
-              <p className="fare">
-                <span className="visually-hidden">Fare </span>
+              <p className="fare" aria-hidden="true">
                 {formatMoney(itinerary.total)}
               </p>
             </li>
@@ -90,13 +90,29 @@ function Panel({ heading, children }: { heading: string; children: ReactNode }) 
   const headingRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => headingRef.current?.focus(), [])
   return (
-    <section aria-labelledby="results-heading">
-      <h2 id="results-heading" ref={headingRef} tabIndex={-1}>
+    <section>
+      <h2 ref={headingRef} tabIndex={-1}>
         {heading}
       </h2>
       {children}
     </section>
   )
+}
+
+/**
+ * The itinerary as sentences, for screen readers. They would read the drawing below in many short pieces, such as
+ * "Leaves", "9:05 AM" and "Home".
+ */
+function inWords({ legs, total }: Itinerary, search: Search): string {
+  const rides = legs.map((leg) => {
+    const departure = fromApi(leg.departure)
+    const arrival = fromApi(leg.arrival)
+    const leaves = `Leaves ${leg.from.name} at ${formatTime(departure.time)}${note(departure.date, search)}`
+    const arrives = `arrives at ${leg.to.name} at ${formatTime(arrival.time)}${note(arrival.date, search)}`
+    const duration = formatDuration(minutesBetween(departure, arrival))
+    return `${leaves}, ${arrives}. ${modeName(leg.mode)} by ${leg.operator.name}, ${duration}.`
+  })
+  return `${rides.join(' ')} Fare ${formatMoney(total)}.`
 }
 
 /** One ride, drawn like the line on a route map: where it leaves, who runs it, where it arrives. */
@@ -106,7 +122,6 @@ function LegStrip({ leg, search }: { leg: Leg; search: Search }) {
   return (
     <div className="leg">
       <p className="call">
-        <span className="visually-hidden">Leaves </span>
         <span className="call-time">
           {formatTime(departure.time)}
           <DayNote text={note(departure.date, search)} />
@@ -120,7 +135,6 @@ function LegStrip({ leg, search }: { leg: Leg; search: Search }) {
         </span>
       </p>
       <p className="call">
-        <span className="visually-hidden">Arrives </span>
         <span className="call-time">
           {formatTime(arrival.time)}
           <DayNote text={note(arrival.date, search)} />

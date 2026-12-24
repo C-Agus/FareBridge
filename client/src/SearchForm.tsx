@@ -1,6 +1,8 @@
-import type { Ref } from 'react'
-import { StopField } from './StopField'
+import { type Ref, useEffect, useState } from 'react'
+import { Required, StopField } from './StopField'
 import type { FieldName, FormErrors, SearchForm as Form } from './search'
+
+const SLOW_SEARCH_MS = 700
 
 /** The trip search form (PLN-01). */
 export function SearchForm(props: {
@@ -83,11 +85,19 @@ export function SearchForm(props: {
       <button type="submit" className="primary">
         Find trips
       </button>
-      <p className="field-status" role="status">
-        {searching ? 'Searching…' : ''}
-      </p>
+      <p aria-live="polite">{searching && <Searching />}</p>
     </form>
   )
+}
+
+/** Only for a slow search. Otherwise a screen reader would say it after the results, which arrive first. */
+function Searching() {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_SEARCH_MS)
+    return () => clearTimeout(timer)
+  }, [])
+  return slow && <span className="field-status">Searching…</span>
 }
 
 function WhenField(props: {
@@ -104,7 +114,9 @@ function WhenField(props: {
   const id = `leave-${type}`
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}>
+        {label} <Required />
+      </label>
       {error && (
         <p className="field-error" id={`${id}-error`}>
           {error}

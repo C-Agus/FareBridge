@@ -103,7 +103,9 @@ export function StopField(props: {
 
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}>
+        {label} <Required />
+      </label>
       {error && (
         <p className="field-error" id={`${id}-error`}>
           {error}
@@ -182,6 +184,11 @@ function suggestionsFor(query: string, latest: Suggestions): Suggestions {
   return stops.length > 0 ? { kind: 'found', query, stops } : NONE_YET
 }
 
+/** In words, because not every screen reader says that a combobox is required: Orca doesn't. */
+export function Required() {
+  return <span className="required">(required)</span>
+}
+
 /** Always on the page, because screen readers only announce changes to a live region that already exists. */
 function SuggestionStatus({ suggestions }: { suggestions: Suggestions }) {
   let text = ''
@@ -194,8 +201,9 @@ function SuggestionStatus({ suggestions }: { suggestions: Suggestions }) {
     text = count === 0 ? 'No matching stops' : `${count} suggested ${count === 1 ? 'stop' : 'stops'}`
   }
   return (
-    <p className={hidden ? 'visually-hidden' : 'field-status'} role="status">
-      {text}
+    // Not role="status", which Orca reads as "statusbar" even while it is empty.
+    <p aria-live="polite">
+      {text && <span className={hidden ? 'visually-hidden' : 'field-status'}>{text}</span>}
     </p>
   )
 }
