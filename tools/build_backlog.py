@@ -263,7 +263,7 @@ def render_backlog(data: dict) -> str:
     out.append("| **Size** | Relative effort: S, M or L. |")
     out.append("| **Depends on / Required by** | Requirements that must exist first / that build on this one. |")
     out.append("| **Acceptance criteria** | Given/When/Then checks. Each one becomes an automated "
-               "test; the requirement is done when they all pass. |")
+               "test, unless it says that a person does the check; the requirement is done when they all pass. |")
     out.append("")
 
     # Summary

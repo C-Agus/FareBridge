@@ -1,4 +1,4 @@
-# Product backlog — elicitation pass 5
+# Product backlog — elicitation pass 6
 #
 # Single source of truth for the backlog. docs/backlog.md, docs/dependencies.md
 # and backlog/backlog.csv are generated from this file by tools/build_backlog.py.
@@ -6,8 +6,8 @@
 
 meta:
   project: FareBridge
-  pass: 5
-  date: 2026-12-23
+  pass: 6
+  date: 2026-12-24
   product_owner: Agustin Camus
 
 # Thin slices: each one is a demoable, end-to-end increment (React UI -> Spring Boot API -> Postgres).
@@ -1114,23 +1114,26 @@ requirements:
       - Given 200 random searches on the seeded network, when they are timed, then the 95th-percentile response time is under 2 seconds.
 
   - id: NFR-07
-    title: Accessible rider screens
+    title: Accessible screens
     type: Non-functional
     category: Accessibility
     epic: NFR
     slice: S1
-    priority: Should
-    actor: Rider
+    priority: Must
+    actor: Rider, Operator staff, Platform admin
     source: Rider
     layers: [UI]
     size: M
     statement: >
-      Rider-facing screens shall meet WCAG 2.1 level AA for colour contrast, keyboard operation and
-      labelled form fields, and remain usable at a 360-pixel-wide viewport.
+      Every screen, for riders, operator staff and platform admins, shall meet WCAG 2.1 level AA, be usable
+      with only a keyboard and with a screen reader, and remain usable at a 360-pixel-wide viewport. This
+      applies to each screen from the slice that adds it.
     depends_on: [PLN-01]
     acceptance:
-      - Given each rider screen, when scanned with an automated accessibility checker, then no AA violations are reported.
-      - Given a 360-pixel-wide viewport, when each rider screen is used, then no content requires horizontal scrolling.
+      - Given each screen, when scanned with an automated accessibility checker, then no AA violations are reported.
+      - Given a 360-pixel-wide viewport, when each screen is used, then no content requires horizontal scrolling.
+      - Given each screen, when its main task is done with only the keyboard, then every control can be reached and used in a logical order, the focus is always visible and never trapped.
+      - Given a pull request that adds a screen or changes how one is used, when it is reviewed, then a person has done the screen's main task with a screen reader, and the pull request records the result.
 
   - id: NFR-08
     title: Test coverage of money logic
@@ -1146,7 +1149,7 @@ requirements:
     statement: >
       Fare calculation, revenue split and settlement code shall have at least 80% line coverage from
       automated tests, and every acceptance criterion of a Must requirement shall be covered by at
-      least one automated test.
+      least one automated test, except a check that a criterion says a person does.
     depends_on: [FND-03, SET-02]
     acceptance:
       - Given a pull request, when the checks run, then the build fails if coverage of the money-logic packages falls below 80%.
@@ -1168,3 +1171,128 @@ requirements:
     depends_on: [FND-01]
     acceptance:
       - Given an unexpected server error, when a client receives the response, then it contains only the standard error fields and no stack trace.
+
+  - id: NFR-10
+    title: Limit repeated password guesses
+    type: Non-functional
+    category: Security
+    epic: NFR
+    slice: S2a
+    priority: Must
+    actor: System
+    source: Rider
+    layers: [API, DB]
+    size: S
+    statement: >
+      After 10 failed sign-in attempts for the same email address within 15 minutes, the system shall refuse
+      further attempts for that address for 15 minutes, whether or not an account with it exists.
+    depends_on: [ACC-02]
+    acceptance:
+      - Given 10 failed attempts for an email address within 15 minutes, when another is made with the correct password, then it is refused with a message to try again later.
+      - Given a refused address, when 15 minutes have passed, then the correct password signs the user in.
+      - Given an email address without an account, when the same number of attempts fail, then the response is the same as for a registered one.
+      - Given a user who is already signed in, when attempts for their address are refused, then their session keeps working.
+
+  - id: NFR-11
+    title: Sessions expire
+    type: Non-functional
+    category: Security
+    epic: NFR
+    slice: S2a
+    priority: Must
+    actor: System
+    source: Product owner
+    layers: [UI, API]
+    size: S
+    statement: >
+      A session shall end after a period without use and after a maximum age, whichever comes first: 7 days
+      and 30 days for riders, 30 minutes and 12 hours for operator staff and platform admins.
+    depends_on: [ACC-03]
+    acceptance:
+      - Given a session that has passed either limit for its role, when it is used on an endpoint that requires authentication, then the API responds 401 Unauthorized; public endpoints treat the user as a guest.
+      - Given a session in regular use, when it reaches the maximum age for its role, then it ends all the same.
+      - Given an expired session, when the user does something in the web client that needs an account, then they are asked to sign in and told that their session expired.
+
+  - id: NFR-12
+    title: Requests forged by other sites are refused
+    type: Non-functional
+    category: Security
+    epic: NFR
+    slice: S2a
+    priority: Must
+    actor: System
+    source: Rider
+    layers: [UI, API]
+    size: S
+    statement: >
+      The API shall refuse any request that changes data and was sent from another website (cross-site request
+      forgery), even if the user's browser attaches their session to it; this shall be enforced by an automated
+      test that lists all endpoints that change data.
+    depends_on: [ACC-02]
+    acceptance:
+      - Given a signed-in user, when another website makes their browser send a request that changes data, then the API refuses it and nothing changes.
+      - Given a newly added endpoint that changes data, when the test suite sends it a forged request, then the endpoint refuses it or the test fails.
+
+  - id: NFR-13
+    title: HTTPS everywhere except local development
+    type: Non-functional
+    category: Security
+    epic: NFR
+    slice: S2a
+    priority: Must
+    actor: System
+    source: Product owner
+    layers: [UI, API]
+    size: S
+    statement: >
+      The system shall serve its pages and API only over HTTPS, unless a setting for local development allows
+      plain HTTP; that setting shall be off by default and on in the local stack.
+    depends_on: [ACC-02]
+    acceptance:
+      - Given the setting is off, when a page is requested over plain HTTP, then the browser is redirected to HTTPS.
+      - Given the setting is off, when an API request is sent over plain HTTP, then it is not processed.
+      - Given the setting is off, when a user signs in over HTTPS, then the browser is told never to send the session over plain HTTP.
+      - Given the local stack, when it is started with the documented command, then signing in works on localhost over plain HTTP.
+
+  - id: NFR-14
+    title: Database backups that can be restored
+    type: Non-functional
+    category: Reliability
+    epic: NFR
+    slice: BL
+    priority: Could
+    actor: Developer
+    source: Product owner
+    layers: [DB]
+    size: M
+    statement: >
+      A deployed system shall back up its database automatically at least once a day, keep each backup for 30
+      days, and have a documented and tested way to restore one.
+    depends_on: [FND-02]
+    acceptance:
+      - Given a backup, when it is restored into an empty database, then every table has the same rows as when the backup was made.
+      - Given a deployed system, when a daily backup fails or does not run, then the developer is alerted.
+      - Given a backup older than 30 days, when the next backup has succeeded, then the old one is deleted.
+    notes: Needed before any real deployment (D18). The local demo does not need it.
+
+  - id: NFR-15
+    title: Rider data is kept for a limited time and can be deleted
+    type: Non-functional
+    category: Privacy
+    epic: NFR
+    slice: BL
+    priority: Could
+    actor: Rider
+    source: Rider
+    layers: [UI, API, DB]
+    size: M
+    statement: >
+      The system shall delete the data that identifies a rider (name, email and password hash) when the rider
+      deletes their account, and when the account has gone unused for a set retention period; payments and
+      ledger entries shall stay, without anything that identifies the rider.
+    depends_on: [ACC-01, BKG-06, NFR-05]
+    acceptance:
+      - Given a rider with bookings, when they delete their account, then their name, email and password hash are gone and they can no longer sign in.
+      - Given a rider who paid for trips and deleted their account, when the ledger is read afterwards, then every entry is unchanged and none leads to the rider's identity.
+      - Given an account last used longer ago than the retention period, when the daily clean-up runs, then it is deleted in the same way.
+    notes: Needed before any real deployment (D18). How long trip history is kept, and whether a rider can delete it, are still open (Q7), and so is the length of the retention period. Backups (NFR-14) hold deleted data until they expire.

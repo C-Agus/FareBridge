@@ -20,7 +20,7 @@ Slice S0 is done: local stack (FND-01), migrations (FND-02), CI (FND-03) and the
 Slice S1 is in progress. Operators, stops, routes, scheduled trips and fares (NET-01 to NET-05) are stored, and
 `docker compose up` loads a demo town (NET-06, `DemoNetwork`), but nothing exposes them yet. The NET epic is built
 except for the stop description that D17 added to NET-02. NFR-03 stays open until PLN-03 tests money in a real
-response. Next: NFR-09, PLN-01 and the NET-02 description.
+response. Next: NFR-09, then PLN-01 with NFR-07 and the NET-02 description.
 Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5 (S2 was split in D9); MVP = S0 through S3. Build S2c right after S2b: until S2c lands, confirmed
 bookings have no ledger entries.
 
@@ -70,7 +70,8 @@ depending on a lower priority. Requirement changes are change requests: edit the
 regenerate, and log the reason in `docs/decisions.md`.
 
 A requirement is **done** when each of its Given/When/Then acceptance criteria has a passing
-automated test. Name or comment tests with the requirement ID they cover.
+automated test. Name or comment tests with the requirement ID they cover. The one exception is NFR-07's screen
+reader check, which a person does and the PR records (D18).
 
 ## Workflow
 - Every change starts from a GitHub issue.

@@ -1,4 +1,4 @@
-# Requirements elicitation — passes 1 to 5
+# Requirements elicitation — passes 1 to 6
 
 This document records the context behind the backlog: the problem, who the stakeholders are, how
 things work today versus with the platform, what is in and out of scope, the assumptions made,
@@ -123,7 +123,7 @@ payment per itinerary (mock payment provider); ledger, revenue split, settlement
 | Q4 | *Answered in pass 5 (D17): no. An itinerary costs the sum of its operators' flat fares, one per leg, with no transfer discount.* Was: will operators want combined or transfer fares instead of a sum of flat fares? | PLN-05, NET-05 |
 | Q5 | How often should settlements run: weekly, or monthly? | SET-06 |
 | Q6 | Should guests be able to book without an account? | BKG-01 |
-| Q7 | How long is a rider's trip history kept, and can a rider delete it? | BKG-06 |
+| Q7 | How long is a rider's trip history kept, and can a rider delete it? | BKG-06, NFR-15 |
 | Q8 | What should happen to booked riders when an operator cancels a scheduled trip? | OPS-04, BKG-08 |
 | Q9 | *Answered in pass 5 (D17): not in the MVP. Recorded as PLN-09 (Could, unscheduled).* Was: do riders need vehicle accessibility information (e.g. wheelchair access) when choosing a trip? | PLN-03, PLN-09 |
 
@@ -171,10 +171,11 @@ These track how requirements change over time. Pass 1 is the baseline.
 | 3 | 2026-12-22 | 0 | 1 changed (NET-03: a route has one mode, and can't repeat a stop twice in a row) | 59 |
 | 4 | 2026-12-22 | 0 | 1 changed (NET-04: one time per stop, and trips may run past midnight) | 59 |
 | 5 | 2026-12-23 | 1 (PLN-09: vehicle accessibility information) | 3 changed (NET-02: optional stop description; PLN-01: search today or a future date, and show the description; PLN-02: show the description) | 60 |
+| 6 | 2026-12-24 | 6 (NFR-10 to NFR-13: sign-in security; NFR-14: backups; NFR-15: rider data retention and deletion) | 2 changed (NFR-07: now a Must, covers every screen, adds keyboard and screen reader checks; NFR-08: allows checks done by a person) | 66 |
 
 Pass 2 also retired constraint C3 and added goal G1. Neither is a backlog requirement, so they
 aren't counted above. The reasons are in [decisions.md](decisions.md): D9 for pass 2, D13 for pass 3,
-D14 for pass 4, D17 for pass 5. Pass 5 also closed open questions Q4 and Q9.
+D14 for pass 4, D17 for pass 5, D18 for pass 6. Pass 5 also closed open questions Q4 and Q9.
 
 Later passes should record how many requirements were added and changed. Falling velocity and low
 volatility are the signal that requirements are stable enough to design and build against.

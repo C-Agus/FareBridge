@@ -10,7 +10,8 @@ gets from idea to `main` (FND-04). The reasons are in [D7](docs/decisions.md) an
    rejects direct pushes, force pushes and deletion.
 3. **Commits.** Imperative subject with the requirement IDs, ending in `- closes #N` or `- part of #N`.
 4. **Tests.** Each acceptance criterion gets an automated test that names its requirement ID. Run them
-   before pushing; the commands are in the [README](README.md#tests).
+   before pushing; the commands are in the [README](README.md#tests). The exception is NFR-07's screen
+   reader check: a person does it, and the pull request records the result.
 5. **Pull request.** Fill in [the template](.github/pull_request_template.md). A pull request written
    by an AI agent also carries the `ai-generated` label and links to the prompt or the
    [decision record](docs/decisions.md) behind it.
