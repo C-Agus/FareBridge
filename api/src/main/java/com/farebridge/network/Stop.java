@@ -5,4 +5,9 @@ package com.farebridge.network;
  *
  * @param description tells apart stops with the same name. Null if the stop has none.
  */
-public record Stop(long id, String name, String description, double latitude, double longitude) {}
+public record Stop(long id, String name, String description, double latitude, double longitude) {
+
+    public StopSummary summary() {
+        return new StopSummary(id, name, description);
+    }
+}
