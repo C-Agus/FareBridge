@@ -17,10 +17,10 @@ the owner (`C-Agus`) decides scope, reviews every PR and merges.
 
 ## Current state
 Slice S0 is done: local stack (FND-01), migrations (FND-02), CI (FND-03) and the PR process (FND-04).
-Slice S1 is in progress. Operators, stops, routes, scheduled trips and fares (NET-01 to NET-05) are stored, and
-`docker compose up` loads a demo town (NET-06, `DemoNetwork`). The API finds stops (`GET /api/stops`) and direct trips
-(`GET /api/itineraries`), with fares (PLN-05) and one error format (NFR-09). PLN-02, PLN-03 and PLN-06 stay open until
-the rider screens show them. Next: PLN-01 with NFR-07 and the screens for those three.
+Slice S1 is done: the rider's home page finds stops and direct trips (PLN-01 to PLN-03, PLN-05, PLN-06, NFR-07,
+NFR-09) in a stored network (NET-01 to NET-05), and `docker compose up` loads a demo town (NET-06, `DemoNetwork`).
+Endpoints: `GET /api/town`, `GET /api/stops`, `GET /api/itineraries`. Transfers come with PLN-04 (S3).
+Next: S2a. Before S2b, a change request for the travel date of a booking (BKG-03, BKG-05).
 Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5 (S2 was split in D9); MVP = S0 through S3. Build S2c right after S2b: until S2c lands, confirmed
 bookings have no ledger entries.
 
@@ -39,12 +39,14 @@ bookings have no ledger entries.
 | `docs/elicitation.md` | Scope, stakeholders, assumptions, open questions (Q1–Q9), glossary |
 | `docs/decisions.md` | Decision log; add new entries as the next D-number |
 | `docs/wireframes/` | Early UI sketches (HTML + PNG) |
+| `docs/screenshots/` | Screenshots of the running app, used in the README |
 | `prompts/` | Prompts used to produce the backlog |
 
 ## Tests
 ```bash
 docker compose up -d --wait db && (cd api && ./mvnw verify)     # API, against real PostgreSQL
 (cd client && npm ci && npm run lint && npm run typecheck && npm test && npm run build)
+(cd client && npx playwright install chromium && npm run test:browser)   # accessibility and layout, stubbed API
 python tools/smoke_test.py                                      # whole stack in Docker
 ```
 API tests that need a database use `TestDatabase`, which creates a temporary one. They start empty: the demo town
@@ -63,7 +65,18 @@ loads only with `farebridge.load-demo-network` on (D16).
   `BadRequestException`; its message reaches the client. Anything unexpected becomes a 500 without details, which are
   in the log. No endpoint saves data yet, so `ValidationException` isn't mapped: the first one that does must do it.
 - The API never asks its own clock what "now" is: it runs in UTC, and times are local to the town (D14, D19).
+- The client works out "now" from the device's clock and the town's time zone, `farebridge.town-time-zone`, which it
+  gets from `GET /api/town` (D20).
 - Endpoint tests extend `ApiTest`, which sends real HTTP requests.
+
+## Client conventions
+- Every request goes through `api.ts`, which checks the shape of the reply and throws an `ApiFailure` with a message for
+  the rider. The API's own message is shown only if the reply is an `ApiError`.
+- Town dates and times stay text (`townTime.ts`). Never use a `Date` in the device's time zone. Money is formatted by
+  `formatMoney`, without floating point.
+- Plain CSS in `styles.css`, with the colours as variables.
+- Every screen and each of its states gets a check in `browser/` (NFR-07): an axe scan, the 360-pixel width, and the
+  main task with only the keyboard. Behaviour is tested in `src/` with Vitest.
 
 ## Backlog tooling
 ```bash
