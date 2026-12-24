@@ -66,6 +66,7 @@ loads only with `farebridge.load-demo-network` on (D16).
   `BadRequestException`; its message reaches the client. Anything unexpected becomes a 500 without details, which are
   in the log. No endpoint saves data yet, so `ValidationException` isn't mapped: the first one that does must do it.
 - The API never asks its own clock what "now" is: it runs in UTC, and times are local to the town (D14, D19).
+  Checkout will be the exception: it must refuse a trip that has left, by comparing exact moments (BKG-01, BKG-02, D21).
 - The client works out "now" from the device's clock and the town's time zone, `farebridge.town-time-zone`, which it
   gets from `GET /api/town` (D20). D21 replaces this with a time zone per stop, not built yet.
 - Endpoint tests extend `ApiTest`, which sends real HTTP requests.

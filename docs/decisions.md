@@ -388,7 +388,7 @@ PLN-06 and NFR-09). The first five points are the owner's rules, the rest is the
 ## D21 — A time zone per stop, a travel date per booking, and a web address per search
 
 *2026-12-24.* **Decided**, as a change request (elicitation pass 8) to settle before slice S2b. The first three points
-are the owner's decisions, the rest are proposals, reviewed in the same pull request:
+are the owner's decisions, the rest are proposals that the owner accepted in review:
 
 - **Each stop has its own time zone** (NET-02). A departure is shown in the origin's local time and an arrival in the
   destination's, as on a flight booking (PLN-03, PLN-04, BKG-05). This replaces the single town time zone of D14, D17
@@ -422,9 +422,18 @@ are the owner's decisions, the rest are proposals, reviewed in the same pull req
 - **PLN-10 is a Should in slice S3.** **Why:** PLN-04 changes the results screen in that slice anyway, and nothing depends
   on it. A search for a chosen time keeps that time in its address. One for "leave now" stays "now", because its time
   would already have passed a minute later. **Cost:** a "leave now" link can show other trips than the sender saw.
+- **Checkout shows each leg's travel date and times** (BKG-01), **and a trip that has left can't be bought.** It is refused
+  when checkout opens and again on payment (BKG-02). **Why:** a rider must see which day they pay for, and a trip can leave
+  while checkout is open. The API checks, because it takes the money and a device's clock can be wrong. **Cost:** the API
+  needs its own clock there, unlike in the search (D19). It compares exact moments, so its own time zone doesn't matter. A repeat of
+  a payment that already went through still returns its booking, also after departure (BKG-04).
+- **One time zone setting for the whole platform decides dates that belong to no stop** (SET-01, ADM-03, SET-06, OPS-01,
+  OPS-02). This closes Q10. **Why:** a new commission rate then starts at the same moment everywhere, and every booking
+  falls in exactly one settlement period. Fares are different: their date is the one at the boarding stop. **Cost:** for an
+  operator in another zone, a period doesn't start at its own midnight. The setting must not change once there are
+  settlements, or entries near midnight would move to another period.
 
-The demo stays one town in one time zone (A1), so tests, not the demo, cover a trip across zones. Which zone decides dates
-that belong to no stop, such as the start of a new commission rate, is an open question (Q10).
+The demo stays one town in one time zone (A1), so tests, not the demo, cover a trip across zones.
 
 Only the backlog changes here. NET-02, NET-04, PLN-01 and PLN-03 are open again until the code follows. It has to come
 before S2b, because bookings store these times. Until then the app uses the town's time zone, as in D20.

@@ -126,7 +126,7 @@ payment per itinerary (mock payment provider); ledger, revenue split, settlement
 | Q7 | How long is a rider's trip history kept, and can a rider delete it? | BKG-06, NFR-15 |
 | Q8 | What should happen to booked riders when an operator cancels a scheduled trip? | OPS-04, BKG-08 |
 | Q9 | *Answered in pass 5 (D17): not in the MVP. Recorded as PLN-09 (Could, unscheduled).* Was: do riders need vehicle accessibility information (e.g. wheelchair access) when choosing a trip? | PLN-03, PLN-09 |
-| Q10 | Which time zone decides dates that belong to no stop: when a commission rate takes effect, and where a settlement or earnings period starts and ends? (SET-01 needs an answer before S2b) | SET-01, ADM-03, OPS-01, OPS-02, SET-06 |
+| Q10 | *Answered in pass 8 (D21): one time zone setting for the whole platform.* Was: which time zone decides dates that belong to no stop: when a commission rate takes effect, and where a settlement or earnings period starts and ends? | SET-01, ADM-03, OPS-01, OPS-02, SET-06 |
 
 ## 8. UI sketches
 
@@ -150,6 +150,7 @@ times and prices are placeholders.
 | **Shared stop** | A stop served by more than one operator, where transfers between operators can happen. |
 | **Scheduled trip** | One run of a vehicle along a route, with a time at each stop. |
 | **Local time** | The time on the clock at a stop, in that stop's time zone. |
+| **Platform time zone** | One setting that decides dates that belong to no stop, such as when a commission rate starts or a settlement period ends. |
 | **Travel date** | The date on which a rider boards a leg, in the local time of the boarding stop. It can differ from the date on which the scheduled trip starts. |
 | **Fare** | What an operator charges for one leg. |
 | **Fare snapshot** | The fare recorded on a booking at the moment of purchase; later fare changes don't affect it. |
@@ -176,12 +177,12 @@ These track how requirements change over time. Pass 1 is the baseline.
 | 5 | 2026-12-23 | 1 (PLN-09: vehicle accessibility information) | 3 changed (NET-02: optional stop description; PLN-01: search today or a future date, and show the description; PLN-02: show the description) | 60 |
 | 6 | 2026-12-24 | 6 (NFR-10 to NFR-13: sign-in security; NFR-14: backups; NFR-15: rider data retention and deletion) | 2 changed (NFR-07: now a Must, covers every screen, adds keyboard and screen reader checks; NFR-08: allows checks done by a person) | 66 |
 | 7 | 2026-12-24 | 0 | 2 changed (PLN-03: a trip whose operator has no fare is not offered; PLN-05: the date that decides the fare is the one on which the rider boards the leg) | 66 |
-| 8 | 2026-12-24 | 1 (PLN-10: a web address for each trip search) | 8 changed (NET-02: a time zone per stop; NET-04: the zone of a trip's times; PLN-01: the origin's local time; PLN-03, PLN-04: times in the local time of each stop; PLN-05: the date at the boarding stop; BKG-03, BKG-05: the travel date and local times) | 67 |
+| 8 | 2026-12-24 | 1 (PLN-10: a web address for each trip search) | 14 changed (NET-02: a time zone per stop; NET-04: the zone of a trip's times; PLN-01: the origin's local time; PLN-03, PLN-04: times in the local time of each stop; PLN-05: the date at the boarding stop; BKG-03, BKG-05: the travel date and local times; BKG-01: the same at checkout; BKG-01, BKG-02: no trip that has left can be bought; SET-01, SET-06, OPS-01, OPS-02: dates in the platform's time zone) | 67 |
 
 Pass 2 also retired constraint C3 and added goal G1. Neither is a backlog requirement, so they
 aren't counted above. The reasons are in [decisions.md](decisions.md): D9 for pass 2, D13 for pass 3,
 D14 for pass 4, D17 for pass 5, D18 for pass 6, D19 for pass 7, D21 for pass 8. Pass 5 also
-closed open questions Q4 and Q9, and pass 8 added Q10.
+closed open questions Q4 and Q9, and pass 8 added and closed Q10.
 
 Later passes should record how many requirements were added and changed. Falling velocity and low
 volatility are the signal that requirements are stable enough to design and build against.

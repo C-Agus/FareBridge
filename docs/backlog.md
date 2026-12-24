@@ -637,7 +637,7 @@ The system shall serve its pages and API only over HTTPS, unless a setting for l
 
 ### BKG-01 · Review an itinerary before paying
 
-As a signed-in rider, I want a checkout screen listing each leg, its fare, the total, and how the total is shared between operators and the platform fee, so that I know exactly what I pay and to whom.
+As a signed-in rider, I want a checkout screen listing each leg with its travel date, times and fare, the total, and how the total is shared between operators and the platform fee, so that I know exactly what I pay, to whom and for which day.
 
 | Type | Priority | Slice | Epic | Actor | Source | Layers | Size |
 |---|---|---|---|---|---|---|---|
@@ -650,6 +650,8 @@ As a signed-in rider, I want a checkout screen listing each leg, its fare, the t
 
 1. Given a guest selects an itinerary, when they choose to book, then they are asked to sign in and returned to the same itinerary afterwards.
 2. Given a selected itinerary, when checkout opens, then every leg, its fare, the total and the per-operator and platform-fee breakdown are shown, and the breakdown sums to the total.
+3. Given a selected itinerary, when checkout opens, then every leg shows its travel date, departure and arrival, with each time in the local time of its stop; if the itinerary's time zones differ, each time names its own.
+4. Given an itinerary whose first leg has already departed, when checkout opens, then it is refused with a message that explains why, and payment is not offered.
 
 <a id="bkg-02"></a>
 
@@ -668,6 +670,7 @@ As a rider, I want to pay for the whole itinerary in one payment, so that I don'
 
 1. Given the mock provider approves the charge, when the rider pays, then exactly one payment for the total is recorded and the booking becomes CONFIRMED.
 2. Given the mock provider declines the charge, when the rider pays, then no booking is confirmed, no ledger entries are written, and the rider sees a decline message with the option to retry.
+3. Given a checkout that was opened before the first leg departed, when the rider pays after it has departed, then nothing is charged, no booking is confirmed, and the rider sees why.
 
 <a id="bkg-03"></a>
 
@@ -748,7 +751,7 @@ As a rider, I want to see my upcoming and past bookings, so that I can find a ti
 
 ### SET-01 · Configurable platform commission
 
-The system shall store the platform commission rate with the date it takes effect (initial rate 10%), and use the rate in force at the moment of booking.
+The system shall store the platform commission rate with the date it takes effect (initial rate 10%), and use the rate in force at the moment of booking. One time zone setting for the whole platform decides when that date starts.
 
 | Type | Priority | Slice | Epic | Actor | Source | Layers | Size |
 |---|---|---|---|---|---|---|---|
@@ -760,6 +763,7 @@ The system shall store the platform commission rate with the date it takes effec
 **Acceptance criteria**
 
 1. Given a rate of 10% until 31 Oct and 8% from 1 Nov, when a booking is made on 15 Oct, then 10% is applied.
+2. Given a platform time zone of "America/New_York" and a rate of 8% from 1 Nov, when a rider books at 23:30 on 31 Oct in Central Time, which is 00:30 on 1 Nov in Eastern Time, then 8% is applied.
 
 ## S2c — Ledger
 
@@ -898,7 +902,7 @@ As a rider, I want each trip search to have its own web address, so that I can s
 4. Given an address whose date and time have passed, when it is opened, then the form is filled in, no search is made, and a message explains why.
 5. Given an address with an unknown stop or an invalid date or time, when it is opened, then the search form is shown with a message, not an error page.
 
-*Note:* Requested by the owner on 2026-12-24 (D21); the priority and slice are proposals. The address holds only the search, never anything about the rider.
+*Note:* Requested by the owner on 2026-12-24 (D21). The address holds only the search, never anything about the rider.
 
 <a id="bkg-07"></a>
 
@@ -1007,7 +1011,7 @@ The system shall link each operator staff account to exactly one operator and re
 
 ### OPS-01 · Operator earnings overview
 
-As operator staff, I want to see legs carried, gross fares, platform fee and net payout for a chosen period, so that I know how the platform is performing for us.
+As operator staff, I want to see legs carried, gross fares, platform fee and net payout for a chosen period, whose dates are in the platform's time zone, so that I know how the platform is performing for us.
 
 | Type | Priority | Slice | Epic | Actor | Source | Layers | Size |
 |---|---|---|---|---|---|---|---|
@@ -1035,7 +1039,7 @@ As operator staff, I want a list of our ledger entries with booking reference, l
 
 **Acceptance criteria**
 
-1. Given entries across several weeks, when a date filter is applied, then only entries in that range are shown.
+1. Given entries across several weeks, when a date filter is applied, then only entries in that range, by dates in the platform's time zone, are shown.
 2. Given an entry, when it is shown, then its status reads Pending until it is included in a settlement.
 
 <a id="ops-03"></a>
@@ -1166,7 +1170,7 @@ When a booking is refunded, the system shall write new reversing ledger entries 
 
 ### SET-06 · Run a settlement for a period
 
-As a platform admin, I want to run a settlement for a date range, so that each operator gets one statement of what it is owed for that period.
+As a platform admin, I want to run a settlement for a date range, in the platform's time zone, so that each operator gets one statement of what it is owed for that period.
 
 | Type | Priority | Slice | Epic | Actor | Source | Layers | Size |
 |---|---|---|---|---|---|---|---|
