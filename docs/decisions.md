@@ -252,3 +252,62 @@ rest is the design:
   rebuilding the API.
 - **The van is a scheduled service here**, on the bus and shuttle model. **Why:** the backlog has no on-demand
   trips. Its $1.25 fare is the example in SET-04 where rounding matters: a 10% fee is 12.5 cents.
+
+## D17 — Before the trip search: no transfer discount, stop descriptions, future dates and one town clock
+
+*2026-12-23.* **Decided**, as a change request (elicitation pass 5) that settles four planning questions before
+the trip search is built. The last point, and showing the description, came out of its review on 2026-12-24:
+
+- **An itinerary costs the sum of its operators' flat fares, with no transfer discount.** This closes Q4 and
+  confirms A2. PLN-05 already says it, as the sum of the legs' fares, so its text doesn't change.
+- **Accessibility information about vehicles is not in the MVP.** This closes Q9. It is recorded as PLN-09
+  (Could, unscheduled), so it isn't lost. NFR-07, about accessible screens, is separate and stays in S1.
+- **A stop may have a short description**, such as "Main St, northbound side" (NET-02). It is optional, but two
+  stops can't have both the same name and the same description, and two with the same name can't both have none.
+  **Why:** real towns have same-named stops, and riders must be able to tell them apart. Not every stop has
+  something useful to say, so requiring a description everywhere would only produce filler text. **Cost:** the
+  first of two same-named stops can stay without a description, so only the other one explains the difference.
+- **Riders see the description with the stop's name**, in the search form (PLN-01) and in the suggestions (PLN-02).
+  **Why:** stored but not shown, it wouldn't help anyone choose the right stop.
+- **A rider can search today or a future date** (PLN-01). The request contains both stop IDs, the date and the
+  time, and a past date or time is not submitted. **Why:** schedules differ by day (NET-04) and fares by date
+  (NET-05), so a time alone can't say which trips and fares apply. **Cost:** the form has one more field to check.
+- **One configured town time zone decides what "now", "today" and "past" mean** (PLN-01). Stored trip times stay
+  local, with no time zone (D14). **Why:** a rider's device or a server can be set to another zone, and would then
+  accept a departure that has already left or refuse one that hasn't. **Cost:** one more setting, and a second
+  town in another zone would need its own.
+
+Only the backlog changes here. The code for NET-02, PLN-01 and PLN-02 follows in later pull requests.
+
+## D18 — Fill gaps in accessibility, sign-in security and long-term care of data
+
+*2026-12-24.* **Decided**, as a change request (elicitation pass 6). The owner asked to fill the gaps; the limits
+and the wording are proposals, reviewed in the same pull request:
+
+- **Accessibility is a Must and covers every screen** (NFR-07), not only the rider's. Each screen is also checked
+  with a keyboard and with a screen reader. **Why:** an automated scan finds only part of the problems: 57% of
+  issues in [Deque's study](https://www.deque.com/automated-accessibility-coverage-report/). Fixing a pattern on
+  the first screen is cheaper than on every later one. **Cost:** a person has to do the screen reader check, so
+  NFR-08 now allows a criterion that says so to have no automated test.
+- **Four sign-in protections join slice S2a**, all Must. **Why:** they protect the accounts that bookings and
+  money will depend on, and they shape how sign-in is built, so adding them later would mean redoing it.
+  - **Password guesses are limited** (NFR-10): 10 failures in 15 minutes stop attempts for that address for 15
+    minutes. **Cost:** someone can block another person's sign-in for a while, so the pause is short and existing
+    sessions keep working. Trying one common password on many accounts isn't caught.
+  - **Sessions expire** (NFR-11): riders after 7 days unused or 30 days in all, staff and admins after 30 minutes
+    or 12 hours. **Why:** a rider needs the ticket at the stop without signing in again, while a staff or admin
+    session can change fares and settlements. The limits are within
+    [NIST's](https://pages.nist.gov/800-63-4/sp800-63b/aal): 30 days at its basic level, and 24 hours or 1 hour
+    unused at the next one.
+  - **Requests forged by other websites are refused** (NFR-12). **Why:** a browser can attach a session to a
+    request that another site triggered, such as a booking.
+  - **HTTPS is required unless a local setting turns it off** (NFR-13). **Why:** over plain HTTP, passwords and
+    sessions can be read on the way. Off by default means that a forgotten setting fails safely, as in D16.
+    **Cost:** a deployment needs a certificate.
+- **Backups (NFR-14) and rider data retention and deletion (NFR-15) are recorded as Could, unscheduled.** **Why:**
+  the demo holds no real data, but a real deployment must not start without them. Deleting a rider can't break
+  the append-only ledger (NFR-05), so ledger entries must never hold personal data themselves, which S2c has to
+  respect. How long trip history is kept, and whether a rider can delete it, are still open (Q7).
+
+This makes the accounts slice larger: S2a goes from 5 to 9 requirements. It doesn't make the project secure by
+itself. It covers the gaps found in this review.
