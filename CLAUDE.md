@@ -17,7 +17,7 @@ the owner (`C-Agus`) decides scope, reviews every PR and merges.
 
 ## Current state
 Slice S0 is done: local stack (FND-01), migrations (FND-02), CI (FND-03) and the PR process (FND-04).
-Slice S1 is done: the rider's home page finds stops and direct trips (PLN-01 to PLN-03, PLN-05, PLN-06, NFR-07,
+Slice S1 works for a town in one time zone: the rider's home page finds stops and direct trips (PLN-01 to PLN-03, PLN-05, PLN-06, NFR-07,
 NFR-09) in a stored network (NET-01 to NET-05), and `docker compose up` loads a demo town (NET-06, `DemoNetwork`).
 Endpoints: `GET /api/town`, `GET /api/stops`, `GET /api/itineraries`. Transfers come with PLN-04 (S3).
 D21 then reopened NET-02, NET-04, PLN-01 and PLN-03: each stop gets its own time zone, which replaces the town's. It isn't

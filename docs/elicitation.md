@@ -81,7 +81,7 @@ payment per itinerary (mock payment provider); ledger, revenue split, settlement
 - Real-time vehicle tracking and delay prediction
 - Walking legs between stops that are not shared (recorded as PLN-08, *Won't*)
 - Native mobile apps (the web client is responsive instead)
-- Multiple cities, zone or distance-based fares, passes and subscriptions
+- Multiple cities (routes may cross time zones since D21, but the demo stays one town), zone or distance-based fares, passes and subscriptions
 - Advertising
 
 ## 7. Assumptions, constraints and open questions
@@ -126,7 +126,7 @@ payment per itinerary (mock payment provider); ledger, revenue split, settlement
 | Q7 | How long is a rider's trip history kept, and can a rider delete it? | BKG-06, NFR-15 |
 | Q8 | What should happen to booked riders when an operator cancels a scheduled trip? | OPS-04, BKG-08 |
 | Q9 | *Answered in pass 5 (D17): not in the MVP. Recorded as PLN-09 (Could, unscheduled).* Was: do riders need vehicle accessibility information (e.g. wheelchair access) when choosing a trip? | PLN-03, PLN-09 |
-| Q10 | Which time zone decides dates that belong to no stop: when a commission rate or a fare change takes effect, and where a settlement period starts and ends? | SET-01, ADM-03, OPS-02, OPS-05, SET-06 |
+| Q10 | Which time zone decides dates that belong to no stop: when a commission rate takes effect, and where a settlement or earnings period starts and ends? (SET-01 needs an answer before S2b) | SET-01, ADM-03, OPS-01, OPS-02, SET-06 |
 
 ## 8. UI sketches
 
@@ -150,7 +150,7 @@ times and prices are placeholders.
 | **Shared stop** | A stop served by more than one operator, where transfers between operators can happen. |
 | **Scheduled trip** | One run of a vehicle along a route, with a time at each stop. |
 | **Local time** | The time on the clock at a stop, in that stop's time zone. |
-| **Travel date** | The date on which a rider boards a leg, in the local time of the boarding stop. It can be a day after the date on which the scheduled trip starts. |
+| **Travel date** | The date on which a rider boards a leg, in the local time of the boarding stop. It can differ from the date on which the scheduled trip starts. |
 | **Fare** | What an operator charges for one leg. |
 | **Fare snapshot** | The fare recorded on a booking at the moment of purchase; later fare changes don't affect it. |
 | **Commission / platform fee** | The percentage of each leg's fare the platform keeps. |

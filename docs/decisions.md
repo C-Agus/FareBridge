@@ -403,7 +403,8 @@ are the owner's decisions, the rest are proposals, reviewed in the same pull req
   zone they always increase, so the rule that PostgreSQL enforces (D14) stays as it is. GTFS, the common format for
   transit schedules, stores a trip's times in one zone
   [for the same reason](https://gtfs.org/documentation/schedule/reference/#stopstxt). **Cost:** what is stored isn't what
-  the rider sees, so the schedule screen (OPS-04) must say which zone a time is in.
+  the rider sees, so the schedule screen (OPS-04) will have to say which zone a time is in. Changing
+  a route's first stop, or that stop's zone, would move every stored trip on it, so OPS-03 will need a rule for that.
 - **A trip starts at its clock time, and the rest of its times count real minutes from there.** This removes a cost that
   D14 accepted, times an hour off on the nights when clocks change. **Why:** travel time and "has it left yet?" need the
   real moment. **Cost:** a trip that starts in the hour the clocks skip or repeat needs a rule of its own when this is built.
@@ -411,10 +412,13 @@ are the owner's decisions, the rest are proposals, reviewed in the same pull req
   ignores daylight saving time. It is stored with the stop, not worked out from the coordinates, which would need a map
   of all zone borders. **Cost:** nothing notices a wrong zone on a stop.
 - **The origin decides "now", "today" and "past"** (PLN-01), and the date at the boarding stop decides the fare (PLN-05).
-  **Why:** that is where the rider boards. The rule of D19 is the same, now that a date depends on the place.
+  **Why:** that is where the rider boards. The rule of D19 is the same, but its way of finding the day a trip
+  started, dividing minutes by 1440, isn't enough across zones: a trip that starts at 00:10 on Saturday can leave a stop
+  further west at 23:40 on Friday.
 - **A booking leg also records the date on which its trip starts.** **Why:** a rider who boards at 00:10 on Saturday can be
   on Friday's run. Both dates are needed to find everyone booked on one run (OPS-04). The times are stored with their
-  zones, so a later change to a stop or schedule doesn't change what was sold.
+  zones and the exact moment, because 1:30 AM happens twice on the night when clocks go back. A later change to a stop
+  or schedule doesn't change what was sold.
 - **PLN-10 is a Should in slice S3.** **Why:** PLN-04 changes the results screen in that slice anyway, and nothing depends
   on it. A search for a chosen time keeps that time in its address. One for "leave now" stays "now", because its time
   would already have passed a minute later. **Cost:** a "leave now" link can show other trips than the sender saw.

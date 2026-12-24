@@ -7,7 +7,8 @@ append-only ledger that reconciles to the cent.
 **Status:** requirements and design are done (67 requirements in thin, end-to-end slices).
 Slice S0 is done: the three tiers run together locally, the API applies its database migrations, and
 CI checks every pull request. Slice S1 is done: riders can [search for direct trips](#try-a-trip-search) in a
-[demo town](#demo-town), with times, operator and fare. Built with an AI coding agent (Claude) under human review: every change is an issue, a branch and
+[demo town](#demo-town), with times, operator and fare. Its times
+assume a town in one time zone; a [time zone per stop](docs/decisions.md) (D21) is decided but not built yet. Built with an AI coding agent (Claude) under human review: every change is an issue, a branch and
 a pull request that the owner reviews and merges (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 **Origin:** FareBridge began as a CEN4020 Software Engineering project at Florida State University

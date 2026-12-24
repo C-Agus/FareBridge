@@ -203,7 +203,7 @@ The system shall store stops with a name, coordinates, a time zone and an option
 4. Given an existing stop, when another stop with the same name and a different description is saved, then it is accepted; if only one of the two has a description, that counts as different.
 5. Given an existing stop, when another stop with the same name and the same description is saved, then it is rejected.
 6. Given an existing stop without a description, when another stop with the same name and no description is saved, then it is rejected; a blank description counts as none.
-7. Given a stop whose time zone is missing or is not a known place-based name such as "America/New_York", when it is saved, then it is rejected; a fixed offset such as "UTC-5" is not accepted.
+7. Given a stop whose time zone is missing or is not a known IANA name of a place, such as "America/New_York", when it is saved, then it is rejected; a fixed offset such as "UTC-5", "EST" or "Etc/GMT+5" is not accepted.
 
 <a id="net-03"></a>
 
@@ -229,7 +229,7 @@ The system shall store each route as belonging to exactly one operator, with exa
 
 ### NET-04 · Store scheduled trips
 
-The system shall store scheduled trips for each route, with one time at every stop (at the last stop, the arrival time) and the days of the week on which the trip starts. All times and days of a trip are in the time zone of its route's first stop. A trip may run past midnight.
+The system shall store scheduled trips for each route, with one time at every stop (at the last stop, the arrival time) and the days of the week on which the trip starts. The start time and days of a trip are in the time zone of its route's first stop, and its later times count real minutes from the start. A trip may run past midnight.
 
 | Type | Priority | Slice | Epic | Actor | Source | Layers | Size |
 |---|---|---|---|---|---|---|---|
@@ -244,7 +244,7 @@ The system shall store scheduled trips for each route, with one time at every st
 2. Given a trip that runs Monday to Friday, when trips for a Saturday are requested, then it is not returned.
 3. Given a trip that starts on a Friday at 23:50 and arrives at 00:10, when it is saved, then it is accepted, and it is returned for that Friday but not for the Saturday.
 4. Given a trip stored as leaving a stop in Eastern Time at 09:00 and reaching a stop in Central Time at 09:30, when its times for a date are read, then the arrival is 08:30 in the local time of the second stop.
-5. Given a trip stored as running from 23:30 to 03:30, when its times are read for the night on which clocks go forward or back, then the ride still takes four hours.
+5. Given a trip stored as running from 23:30 to 03:30, when its times are read for a night on which the clocks change at 02:00 by one hour, then the ride still takes four hours, arriving at 04:30 if they go forward and at 02:30 if they go back.
 
 <a id="net-05"></a>
 
@@ -673,7 +673,7 @@ As a rider, I want to pay for the whole itinerary in one payment, so that I don'
 
 ### BKG-03 · Record bookings with a fare snapshot
 
-The system shall store each booking with one booking leg per itinerary leg, recording the operator, scheduled trip, the date on which that trip starts, the stops, the departure and arrival (each with its date, local time and time zone), and the fare charged at the moment of booking. The travel date of a leg is its departure date.
+The system shall store each booking with one booking leg per itinerary leg, recording the operator, scheduled trip, the date on which that trip starts, the stops, the departure and arrival (each with its date, local time, time zone and exact moment), and the fare charged at the moment of booking. The travel date of a leg is its departure date.
 
 | Type | Priority | Slice | Epic | Actor | Source | Layers | Size |
 |---|---|---|---|---|---|---|---|
@@ -689,6 +689,7 @@ The system shall store each booking with one booking leg per itinerary leg, reco
 3. Given a scheduled trip that runs every Monday, when it is booked for two different Mondays, then each booking leg records its own travel date.
 4. Given a trip that starts on a Friday at 23:50, when a rider books it from a stop it leaves at 00:10, then the leg records Saturday as the travel date and Friday as the date on which the trip starts.
 5. Given a leg from a stop in Eastern Time to one in Central Time, when it is booked, then its departure is recorded in Eastern Time and its arrival in Central Time.
+6. Given the night on which clocks go back, when a leg that departs at the first 1:30 AM and one that departs at the second are booked, then their recorded departures are one hour apart.
 
 <a id="bkg-04"></a>
 
@@ -874,7 +875,7 @@ As a rider, I want itineraries that combine up to two transfers across different
 1. Given the seeded network, when the rider searches between the two demo endpoints, then an itinerary with one transfer between two operators is returned.
 2. Given a connection where the next leg leaves less than the minimum transfer time (default 3 minutes) after arrival, when itineraries are built, then that connection is not offered.
 3. Given itineraries needing three or more transfers, when the rider searches, then they are not returned.
-4. Given a multi-leg itinerary, when it is displayed, then each leg shows its operator, mode, times and fare, in order, with each time in the local time of its stop.
+4. Given a multi-leg itinerary, when it is displayed, then each leg shows its operator, mode, times and fare, in order, with each time in the local time of its stop; if the itinerary's time zones differ, each time names its own.
 
 <a id="pln-10"></a>
 
@@ -884,7 +885,7 @@ As a rider, I want each trip search to have its own web address, so that I can s
 
 | Type | Priority | Slice | Epic | Actor | Source | Layers | Size |
 |---|---|---|---|---|---|---|---|
-| Functional | Should | S3 | Trip planning | Rider | Rider | UI | S |
+| Functional | Should | S3 | Trip planning | Rider | Rider | UI, API | S |
 
 **Depends on:** [PLN-03](#pln-03)  
 **Required by:** —
@@ -897,7 +898,7 @@ As a rider, I want each trip search to have its own web address, so that I can s
 4. Given an address whose date and time have passed, when it is opened, then the form is filled in, no search is made, and a message explains why.
 5. Given an address with an unknown stop or an invalid date or time, when it is opened, then the search form is shown with a message, not an error page.
 
-*Note:* Requested by the owner on 2026-12-24 (D21). The address holds only the search, never anything about the rider.
+*Note:* Requested by the owner on 2026-12-24 (D21); the priority and slice are proposals. The address holds only the search, never anything about the rider.
 
 <a id="bkg-07"></a>
 
