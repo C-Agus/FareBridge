@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start the whole stack with Docker and check it end to end (FND-01, NET-06, PLN-02, PLN-03).
+"""Start the whole stack with Docker and check it end to end (FND-01, NET-06, PLN-01, PLN-02, PLN-03).
 
 Usage:
     python tools/smoke_test.py
@@ -22,8 +22,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = "http://127.0.0.1:13000"
-# The empty LOAD_DEMO_NETWORK overrides a local .env, so that docker-compose.yml's own default is tested.
-ENV = {**os.environ, "WEB_PORT": "13000", "API_PORT": "18080", "DB_PORT": "15432", "LOAD_DEMO_NETWORK": ""}
+# The empty values override a local .env, so that docker-compose.yml's own defaults are tested.
+ENV = {**os.environ, "WEB_PORT": "13000", "API_PORT": "18080", "DB_PORT": "15432", "LOAD_DEMO_NETWORK": "",
+       "TOWN_TIME_ZONE": ""}
 DEMO_OPERATORS = ["Lantern Van", "Pebble Shuttle", "Willowbend Bus"]
 
 
@@ -76,12 +77,26 @@ def suggests_library_and_clinic(answer: tuple[int, str]) -> bool:
     return answer[0] == 200 and [s["name"] for s in json.loads(answer[1])["stops"]] == ["Library", "Clinic"]
 
 
-def finds_the_nine_oh_five_bus(answer: tuple[int, str]) -> bool:
-    """The first of six buses, with the fare as whole cents."""
+def is_in_the_demo_time_zone(answer: tuple[int, str]) -> bool:
+    return answer[0] == 200 and json.loads(answer[1]) == {"timeZone": "America/New_York"}
+
+
+def stop_id(name: str) -> int:
+    """The ID that the web client gets when a rider picks this stop."""
+    status, body = get(f"/api/stops?name={name}")
+    ids = [s["id"] for s in json.loads(body)["stops"] if s["name"] == name] if status == 200 else []
+    if len(ids) != 1:
+        raise AssertionError(f"PLN-02: expected one stop named {name}, but got {status} {body}")
+    return ids[0]
+
+
+def finds_the_buses_to_campus(answer: tuple[int, str]) -> bool:
+    """Six buses, the 9:05 first, with the fare as whole cents."""
     if answer[0] != 200:
         return False
     itineraries = json.loads(answer[1])["itineraries"]
     return (len(itineraries) == 6 and itineraries[0]["legs"][0]["departure"] == "2027-01-04T09:05:00"
+            and itineraries[0]["legs"][0]["arrival"] == "2027-01-04T09:32:00"
             and itineraries[0]["total"] == {"cents": 200, "currency": "USD"})
 
 
@@ -122,10 +137,11 @@ def main() -> int:
         expect("FND-01.1  database, API and web client start with one command", "/api/health", is_up, 120)
         expect("FND-01.2  the home page and its script are served", "/", is_home_page, 10)
         expect_demo_operators(30)
-        # Two of the examples in the README.
+        # The requests that the web client makes for the search in the README, in the same order.
+        expect("PLN-01    the town has a time zone", "/api/town", is_in_the_demo_time_zone, 10)
         expect("PLN-02    the demo stops are suggested", "/api/stops?name=li", suggests_library_and_clinic, 10)
-        expect("PLN-03    a demo trip is found", "/api/itineraries?from=1&to=2&date=2027-01-04&time=09:00",
-               finds_the_nine_oh_five_bus, 10)
+        search = f"/api/itineraries?from={stop_id('Home')}&to={stop_id('Campus')}&date=2027-01-04&time=09:00"
+        expect("PLN-03    a search from Home to Campus finds the buses", search, finds_the_buses_to_campus, 10)
         compose("stop", "api")
         expect("FND-01.3  with the API stopped, health answers 502", "/api/health", lambda a: a[0] == 502, 30)
         expect("FND-01.3  with the API stopped, the home page still loads", "/", is_home_page, 10)
