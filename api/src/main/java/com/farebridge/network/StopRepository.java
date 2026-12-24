@@ -44,6 +44,26 @@ public class StopRepository {
                 .optional();
     }
 
+    /**
+     * Stops whose name contains the text, ignoring case. Names that start with it come first, then
+     * alphabetically.
+     */
+    public List<StopSummary> search(String text, int limit) {
+        // Not LIKE, where a % or _ that the rider types would match anything.
+        return jdbc.sql("""
+                        SELECT id, name, description
+                        FROM stops
+                        WHERE strpos(lower(name), lower(:text)) > 0
+                        ORDER BY strpos(lower(name), lower(:text)) > 1, lower(name), name,
+                            description NULLS FIRST, id
+                        LIMIT :limit""")
+                .param("text", text)
+                .param("limit", limit)
+                .query((row, n) -> new StopSummary(
+                        row.getLong("id"), row.getString("name"), row.getString("description")))
+                .list();
+    }
+
     static Stop toStop(ResultSet row, int rowNumber) throws SQLException {
         return new Stop(
                 row.getLong("id"),
