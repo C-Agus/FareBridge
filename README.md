@@ -6,9 +6,8 @@ append-only ledger that reconciles to the cent.
 
 **Status:** requirements and design are done (66 requirements in thin, end-to-end slices).
 Slice S0 is done: the three tiers run together locally, the API applies its database migrations, and
-CI checks every pull request. Slice S1 is in progress: the API stores operators, stops, routes,
-scheduled trips and fares, loads a [demo town](#demo-town), and has endpoints that
-[find stops and direct trips](#try-the-trip-search), with no screens for them yet. Built with an AI coding agent (Claude) under human review: every change is an issue, a branch and
+CI checks every pull request. Slice S1 is done: riders can [search for direct trips](#try-a-trip-search) in a
+[demo town](#demo-town), with times, operator and fare. Built with an AI coding agent (Claude) under human review: every change is an issue, a branch and
 a pull request that the owner reviews and merges (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 **Origin:** FareBridge began as a CEN4020 Software Engineering project at Florida State University
@@ -30,7 +29,7 @@ You need Docker (Docker Desktop on Windows or macOS). From the repository root, 
 docker compose up --build
 ```
 
-Then open <http://localhost:3000>. The page shows **API status: UP**. If you open it while the API is
+Then open <http://localhost:3000>. The bottom of the page shows **API status: UP**. If you open it while the API is
 still starting, it says that the API is unavailable; reload after a few seconds.
 
 | Address | What |
@@ -71,23 +70,36 @@ docker compose up --build
 To start without the town, copy `.env.example` to `.env` and set `LOAD_DEMO_NETWORK=false` there. Outside
 Docker Compose the setting is off unless you set `LOAD_DEMO_NETWORK=true`.
 
-### Try the trip search
+### Try a trip search
 
-There are no screens for it yet, but these addresses open in any browser while the stack runs with the demo
-town. The stop IDs are the ones a new database gets: Home 1, Transfer Stop 2, Campus 3, Library 4, Clinic 5,
-Riverside 6.
+With the stack running and the demo town loaded, open <http://localhost:3000>:
+
+1. In **From**, type `ho` and pick **Home**. In **To**, type `ca` and pick **Campus**. A stop has to be picked from the
+   suggestions; typed text alone is not enough.
+2. Choose **Leave at**, a Monday to Friday, and 9:00 AM. **Leave now** also works, but at night there may be no trips.
+3. Press **Find trips**. You should see six buses, the first from 9:05 to 9:32, for $2.00 each.
+
+<img src="docs/screenshots/desktop-results.png" alt="Six direct trips from Home to Campus, beside the search form" width="720">
+
+The search finds direct trips that leave within three hours. **Home to Clinic finds none, at any time**, because it needs
+a transfer, which comes with slice S3.
+
+"Now" and "today" are the town's, wherever you are: the demo town is in the `America/New_York` time zone. To change
+that, set `TOWN_TIME_ZONE` in `.env`.
+
+The page uses the API, whose answers also open in a browser. The stop IDs are the ones a new database gets: Home 1,
+Transfer Stop 2, Campus 3, Library 4, Clinic 5, Riverside 6.
 
 | Address | What it answers |
 |---|---|
+| <http://localhost:3000/api/town> | The town's time zone |
 | <http://localhost:3000/api/stops?name=li> | Stops with "li" in their name: Library, which starts with it, then Clinic |
-| <http://localhost:3000/api/itineraries?from=1&to=2&date=2027-01-04&time=09:00> | Home to Transfer Stop on a Monday: six buses, from 9:05 to 11:35 |
-| <http://localhost:3000/api/itineraries?from=1&to=2&date=2027-01-09&time=09:00> | The same on a Saturday: three buses |
-| <http://localhost:3000/api/itineraries?from=1&to=5&date=2027-01-04&time=09:00> | Home to Clinic: an empty list, because it needs a transfer |
+| <http://localhost:3000/api/itineraries?from=1&to=3&date=2027-01-04&time=09:00> | Home to Campus on a Monday: six buses |
+| <http://localhost:3000/api/itineraries?from=1&to=5&date=2027-01-04&time=09:00> | Home to Clinic: an empty list |
 | <http://localhost:3000/api/itineraries?from=1&to=1&date=2027-01-04&time=09:00> | An error: the same stop twice |
 
-The date and time are local to the town, and the search covers the three hours from then. An itinerary is a
-list of legs with the fare of each and a total. Money is in whole cents: `{"cents":200,"currency":"USD"}` is
-$2.00. Errors have two fields, a `code` and a `message`.
+An itinerary is a list of legs with the fare of each and a total. Money is in whole cents:
+`{"cents":200,"currency":"USD"}` is $2.00. Errors have two fields, a `code` and a `message`.
 
 ### Tests
 
@@ -98,6 +110,7 @@ Every pull request runs all of these in [GitHub Actions](.github/workflows/ci.ym
 | Whole stack | `python tools/smoke_test.py` (`python3` on some Linux systems) | Docker, Python 3.9+ |
 | API | `docker compose up -d --wait db`, then in `api/`: `./mvnw verify` (Windows: `.\mvnw.cmd verify`) | Docker, JDK 21 |
 | Client | in `client/`: `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` | Node 22.22+ or 24.15+ |
+| Client in a browser | in `client/`: `npm ci`, `npx playwright install chromium` (once), `npm run test:browser` | Node as above |
 
 The API tests create their own temporary databases and never touch the development one. If you changed
 `DB_PORT` or `DB_PASSWORD`, set `TEST_DB_SERVER` (such as `jdbc:postgresql://localhost:5433/`) or
@@ -154,6 +167,7 @@ person does (NFR-07).
 | [`backlog/requirements.yaml`](backlog/requirements.yaml) | Source of truth for the backlog |
 | [`backlog/backlog.csv`](backlog/backlog.csv) | Flat export of the backlog |
 | [`tools/build_backlog.py`](tools/build_backlog.py) | Validates the backlog and generates the docs and CSV |
+| [`docs/screenshots/`](docs/screenshots/) | The trip search as it looks now |
 | [`docs/wireframes/`](docs/wireframes/) | Early UI sketches from elicitation |
 | [`prompts/`](prompts/) | The LLM used and the prompts that produced this backlog |
 

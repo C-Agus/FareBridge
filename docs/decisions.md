@@ -344,3 +344,43 @@ descriptions (NET-02) and errors (NFR-09). The first seven points are the owner'
 - **An error is a `code` and a `message`.** Bad input is status 400, also for an unknown stop, so 404 always means that
   the address itself is wrong. **Cost:** Tomcat itself refuses some addresses before our code sees them, such as one
   with a raw `|`, an encoded slash (`%2F`) or thousands of characters. It answers with a plain HTML page, without details.
+
+## D20 — Trip search screen: one page, town time from the API, checks in a real browser
+
+*2026-12-24.* **Decided**, for the first rider screen (PLN-01, NFR-07, and the screen side of PLN-02, PLN-03, PLN-05,
+PLN-06 and NFR-09). The first five points are the owner's rules, the rest is the design:
+
+- **The search form is the home page**, with a small API status. "Leave now" is the default, and "Leave at" takes today
+  or a future date, and a time.
+- **The town's time zone decides "now", "today" and "past"**, as in D17, not the zone of the rider's device.
+- **A stop must be picked from the suggestions.** Typed text alone is not a stop. **Why:** two stops can share a name,
+  and the search needs an ID.
+- **An empty result offers a search three hours later**, without promising that it helps. **Why:** if no operator runs
+  the whole way, no direct trip will ever be found, and transfers come with PLN-04.
+- **A failed search keeps what the rider typed.** The API's own message is shown if the reply is in its error format,
+  and a general one otherwise, such as for a proxy's error page.
+- **The time zone is a setting of the API, `TOWN_TIME_ZONE`, and the client asks for it** (`GET /api/town`). **Why:** the
+  client is static files, so its own setting would be fixed when the image is built, and checkout will need the same
+  zone in the API to refuse past departures. **Cost:** one more request, and no search without its answer, because
+  guessing the zone could search the wrong day.
+- **The demo town is in `America/New_York`**, which matches its coordinates. This is also the default. An unknown zone
+  stops the API from starting.
+- **"Now" is the clock of the rider's device, converted to the town's zone.** **Cost:** a device whose clock is wrong,
+  not only in another zone, searches the wrong time.
+- **Results appear on the same page**, below the form on a phone and beside it on a wide screen, and take the focus.
+  **Why:** the rider can change the search without going back, and the focus brings a screen reader and a small screen
+  to the answer. **Cost:** a search has no address of its own to share or bookmark.
+- **Times are shown as 9:05 AM.** A time that isn't on the date searched says "next day", also a departure, because the
+  three-hour window can cross midnight.
+- **Browser checks use Playwright and axe in the `client` job**, with stand-in replies instead of the API. **Why:** jsdom
+  can't measure contrast or layout, and fixed replies make every state repeatable. **Cost:** the replies could drift
+  from the real API, so the smoke test makes the same requests to the real stack, and the client checks every reply.
+- **What a screen reader says was checked by ear, because the scan can't judge it.** The owner's checks with Orca failed
+  on a page without axe violations. So required fields say "(required)" in their label, the hint inside an empty stop
+  field is also its description, and each suggestion, the search and each trip are read as sentences instead of the
+  pieces of their drawing. "Leave now" and "Leave at" are below each other, because Orca's Down key moves by line.
+  **Cost:** these texts are twice in the page, from the same data.
+- **Known limit:** when Orca reads a whole page aloud, as it does after loading it, it skips every empty text field, also
+  on a page with nothing but plain fields. They are read when the rider moves to them.
+- **Overpass, an open font based on American road signs, is served with the client.** **Why:** loading it from another
+  company's server would tell them about every visitor.

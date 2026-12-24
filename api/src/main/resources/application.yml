@@ -28,3 +28,5 @@ management:
 farebridge:
   # Loads the fictional demo town at startup, if the network is empty (NET-06). docker-compose.yml turns it on.
   load-demo-network: ${LOAD_DEMO_NETWORK:false}
+  # Decides what "now", "today" and "past" mean in the trip search (PLN-01, D17). An IANA name.
+  town-time-zone: ${TOWN_TIME_ZONE:America/New_York}

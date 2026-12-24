@@ -1,0 +1,523 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TripSearch } from './TripSearch'
+import type { Itinerary } from './api'
+import { HOME, suggest, trip } from './testApi'
+
+type Reply = () => Response | Promise<Response>
+
+const UNREACHABLE: Reply = () => Promise.reject(new TypeError('Failed to fetch'))
+const PROXY_PAGE: Reply = () => new Response('<html>502 Bad Gateway</html>', { status: 502 })
+
+const town = vi.fn<Reply>()
+const stops = vi.fn<(name: string) => Response | Promise<Response>>()
+const itineraries = vi.fn<(query: URLSearchParams, signal: AbortSignal) => Response | Promise<Response>>()
+
+const found = (...list: Itinerary[]) => Response.json({ itineraries: list })
+
+beforeEach(() => {
+  // Monday 4 January 2027, 9:00 in the town. The town isn't in the zone of any machine that runs this in UTC.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-04T14:00:30Z') })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  town.mockImplementation(() => Response.json({ timeZone: 'America/New_York' }))
+  stops.mockImplementation((name) => Response.json({ stops: suggest(name) }))
+  itineraries.mockImplementation(() => found(trip('2027-01-04T09:05:00', '2027-01-04T09:32:00')))
+  vi.stubGlobal('fetch', async (path: string, { signal }: { signal: AbortSignal }) => {
+    const url = new URL(path, 'http://test')
+    if (url.pathname === '/api/town') return town()
+    if (url.pathname === '/api/stops') return stops(url.searchParams.get('name') ?? '')
+    if (url.pathname === '/api/itineraries') return itineraries(url.searchParams, signal)
+    throw new Error(`Unexpected request: ${path}`)
+  })
+})
+
+afterEach(() => {
+  cleanup()
+  vi.resetAllMocks()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+const field = (label: string) =>
+  screen.getByLabelText<HTMLInputElement>(label.startsWith('Leave') ? label : `${label} (required)`)
+/** What a screen reader says for an element, without what is only for the eye. */
+function spoken(element: Element): string {
+  const copy = element.cloneNode(true) as Element
+  copy.querySelectorAll('[aria-hidden=true]').forEach((hidden) => hidden.remove())
+  return copy.textContent
+}
+const spokenTrips = () => screen.getAllByRole('listitem').map(spoken)
+const spokenOptions = async () => (await screen.findAllByRole('option')).map(spoken)
+const type = (label: string, text: string) => fireEvent.change(field(label), { target: { value: text } })
+const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Find trips' }))
+const heading = (name: string | RegExp) => screen.findByRole('heading', { name })
+const headingWithFocus = (name: string) =>
+  waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name })))
+const lastQuery = () => Object.fromEntries(itineraries.mock.lastCall?.[0] ?? [])
+
+/** The error that a screen reader reads with the field. */
+function errorOf(label: string): string {
+  const input = field(label)
+  if (input.getAttribute('aria-invalid') !== 'true') return ''
+  const ids = input.getAttribute('aria-describedby')?.split(' ') ?? []
+  return ids.map((id) => document.getElementById(id)?.textContent).join(' ')
+}
+
+async function pick(label: string, name: string) {
+  fireEvent.focus(field(label))
+  type(label, name)
+  fireEvent.click(await screen.findByRole('option', { name: new RegExp(`^${name}`) }))
+}
+
+async function pickHomeToCampus() {
+  await pick('From', 'Home')
+  await pick('To', 'Campus')
+}
+
+function leaveAt(date: string, time: string) {
+  fireEvent.click(screen.getByLabelText('Leave at'))
+  type('Date', date)
+  type('Time', time)
+}
+
+describe('PLN-01: enter a trip search', () => {
+  it('criterion 1: refuses the same stop twice, and says why', async () => {
+    render(<TripSearch />)
+    await pick('From', 'Home')
+    await pick('To', 'Home')
+    submit()
+    expect(errorOf('To')).toContain('already at this stop')
+    expect(document.activeElement).toBe(field('To'))
+    expect(itineraries).not.toHaveBeenCalled()
+
+    await pick('From', 'Campus')
+    expect(errorOf('To')).toBe('')
+  })
+
+  it('criterion 2: marks empty stops as required, and moves to the first', () => {
+    render(<TripSearch />)
+    expect(field('From').required && field('To').required).toBe(true)
+    submit()
+    expect(errorOf('From')).toMatch(/^Required/)
+    expect(errorOf('To')).toMatch(/^Required/)
+    expect(document.activeElement).toBe(field('From'))
+    expect(itineraries).not.toHaveBeenCalled()
+  })
+
+  it('NFR-07: a screen reader hears what to type in an empty field', () => {
+    render(<TripSearch />)
+    const hint = () => {
+      const ids = field('From').getAttribute('aria-describedby')?.split(' ') ?? []
+      return ids.map((id) => document.getElementById(id)?.textContent)
+    }
+    expect(hint()).toEqual(['Type a stop name'])
+    type('From', 'h')
+    expect(hint()).toEqual([])
+  })
+
+  it('typed text alone is not a stop, also if it is the exact name', async () => {
+    render(<TripSearch />)
+    await pick('From', 'Home')
+    type('To', 'Campus')
+    await screen.findByRole('option', { name: /^Campus/ })
+    submit()
+    expect(errorOf('To')).toBe('Pick a stop from the suggestions.')
+    expect(itineraries).not.toHaveBeenCalled()
+  })
+
+  it('changing the text of a picked stop unpicks it', async () => {
+    render(<TripSearch />)
+    await pickHomeToCampus()
+    type('To', 'Campu')
+    submit()
+    expect(errorOf('To')).toBe('Pick a stop from the suggestions.')
+  })
+
+  it('criterion 3: "leave now" is the default and sends both stop IDs with the time in the town', async () => {
+    render(<TripSearch />)
+    expect(field('Leave now').checked).toBe(true)
+    await pickHomeToCampus()
+    submit()
+    await heading('1 direct trip found')
+    expect(lastQuery()).toEqual({ from: '1', to: '3', date: '2027-01-04', time: '09:00' })
+  })
+
+  it('criterion 3: "leave now" is the moment of the search, not when the page was opened', async () => {
+    render(<TripSearch />)
+    await pickHomeToCampus()
+    vi.setSystemTime(new Date('2027-01-04T14:20:00Z'))
+    submit()
+    await heading('1 direct trip found')
+    expect(lastQuery().time).toBe('09:20')
+  })
+
+  it('criterion 3: "leave at" sends the chosen date and time, and starts at today', async () => {
+    render(<TripSearch />)
+    await pickHomeToCampus()
+    await waitFor(() => expect(town).toHaveBeenCalled())
+    fireEvent.click(screen.getByLabelText('Leave at'))
+    await waitFor(() => expect(field('Date').min).toBe('2027-01-04'))
+    leaveAt('2027-02-01', '17:45')
+    submit()
+    await heading('1 direct trip found')
+    expect(lastQuery()).toEqual({ from: '1', to: '3', date: '2027-02-01', time: '17:45' })
+  })
+
+  it.each([
+    ['a past date', '2027-01-03', '23:59', 'Date', 'This date has passed'],
+    ['a time that has passed today', '2027-01-04', '08:59', 'Time', 'This time has passed'],
+    ['no date', '', '10:00', 'Date', 'Required'],
+    ['no time', '2027-01-04', '', 'Time', 'Required'],
+    ['a year with five digits', '20270-01-04', '10:00', 'Date', 'Required'],
+  ])('criterion 4: refuses %s', async (_case, date, time, label, message) => {
+    render(<TripSearch />)
+    await pickHomeToCampus()
+    leaveAt(date, time)
+    submit()
+    await waitFor(() => expect(errorOf(label)).toContain(message))
+    expect(document.activeElement).toBe(field(label))
+    expect(itineraries).not.toHaveBeenCalled()
+  })
+
+  it('criterion 4: accepts the current minute', async () => {
+    render(<TripSearch />)
+    await pickHomeToCampus()
+    leaveAt('2027-01-04', '09:00')
+    submit()
+    await heading('1 direct trip found')
+  })
+
+  it('criterion 4: checks for the past also if the time zone only arrives with the search', async () => {
+    town.mockImplementationOnce(UNREACHABLE)
+    render(<TripSearch />)
+    await pickHomeToCampus()
+    leaveAt('2027-01-04', '08:59')
+    submit()
+    await waitFor(() => expect(errorOf('Time')).toContain('has passed'))
+    expect(itineraries).not.toHaveBeenCalled()
+  })
+
+  it('criterion 5: shows the description of a stop when offered, picked and searched', async () => {
+    render(<TripSearch />)
+    type('From', 'Home')
+    expect(await spokenOptions()).toEqual(['Home, Maple Street, residential side'])
+    expect(screen.getByText('Maple Street, residential side')).toBeTruthy()
+    fireEvent.click(screen.getByRole('option'))
+    expect(field('From').getAttribute('aria-describedby')).toBeTruthy()
+    expect(document.getElementById(field('From').getAttribute('aria-describedby')!)?.textContent).toBe(HOME.description)
+
+    await pick('To', 'Campus')
+    submit()
+    const results = within((await heading(/direct trip/)).closest('section')!)
+    expect(results.getByText('Maple Street, residential side')).toBeTruthy()
+    expect(results.getByText('College Avenue, main gate')).toBeTruthy()
+  })
+
+  it('changing the form stops a running search, so its results can’t take the focus from the rider', async () => {
+    let signal: AbortSignal | undefined
+    itineraries.mockImplementationOnce((_query, s) => {
+      signal = s
+      return new Promise(() => {})
+    })
+    render(<TripSearch />)
+    await pickHomeToCampus()
+    submit()
+    await waitFor(() => expect(itineraries).toHaveBeenCalled())
+    expect(screen.queryByText('Searching…')).toBeNull() // Only a slow search says so.
+    expect(await screen.findByText('Searching…')).toBeTruthy()
+    type('To', 'Clin')
+    expect(signal?.aborted).toBe(true)
+    expect(screen.queryByText('Searching…')).toBeNull()
+  })
+
+  it('a newer search replaces one that is still running', async () => {
+    let answerFirst: (response: Response) => void = () => {}
+    itineraries.mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
+    render(<TripSearch />)
+    await pickHomeToCampus()
+    submit()
+    await waitFor(() => expect(itineraries).toHaveBeenCalledTimes(1))
+    submit()
+    await heading('1 direct trip found')
+    expect(itineraries.mock.calls[0]?.[1].aborted).toBe(true)
+    answerFirst(found())
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(screen.queryByRole('heading', { name: 'No direct trips found' })).toBeNull()
+  })
+})
+
+describe('PLN-02: find stops by name', () => {
+  it('criterion 1: shows all ten suggestions', async () => {
+    render(<TripSearch />)
+    type('From', 'oak')
+    expect(await screen.findAllByRole('option')).toHaveLength(10)
+  })
+
+  it('the arrow keys reach every suggestion, and tell a screen reader which one is active', async () => {
+    render(<TripSearch />)
+    type('From', 'main')
+    await screen.findAllByRole('option')
+    const active = () => {
+      const selected = screen.getAllByRole('option', { selected: true })
+      expect(selected.map((option) => option.id)).toEqual([field('From').getAttribute('aria-activedescendant')])
+      return selected[0] && spoken(selected[0])
+    }
+    const visited = ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowUp'].map((key) => {
+      fireEvent.keyDown(field('From'), { key })
+      return active()
+    })
+    const [north, south] = ['Main St, Northbound side', 'Main St']
+    expect(visited).toEqual([north, south, north, south, north])
+
+    fireEvent.keyDown(field('From'), { key: 'ArrowDown' })
+    fireEvent.keyDown(field('From'), { key: 'Enter' })
+    await pick('To', 'Campus')
+    submit()
+    await heading('1 direct trip found')
+    expect(lastQuery().from).toBe('8')
+  })
+
+  it('keeps the highlighted stop when newer suggestions arrive', async () => {
+    render(<TripSearch />)
+    type('From', 'ma')
+    await screen.findAllByRole('option')
+    type('From', 'mai')
+    fireEvent.keyDown(field('From'), { key: 'ArrowDown' })
+    await waitFor(() => expect(stops).toHaveBeenLastCalledWith('mai'))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(spoken(screen.getByRole('option', { selected: true }))).toBe('Main St, Northbound side')
+  })
+
+  it('criterion 1: suggests from two characters on', async () => {
+    render(<TripSearch />)
+    type('From', ' m ')
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    expect(stops).not.toHaveBeenCalled()
+    type('From', 'mp')
+    expect(await spokenOptions()).toEqual(['Campus, College Avenue, main gate'])
+    expect(stops).toHaveBeenCalledExactlyOnceWith('mp')
+  })
+
+  it('criterion 2: says when no stop matches', async () => {
+    render(<TripSearch />)
+    type('From', 'zzz')
+    expect(await screen.findByText('No matching stops')).toBeTruthy()
+    expect(field('From').getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('criterion 3: tells apart stops with the same name', async () => {
+    render(<TripSearch />)
+    type('From', 'main')
+    expect(await spokenOptions()).toEqual(['Main St, Northbound side', 'Main St'])
+  })
+
+  it('never offers a stop that doesn’t match the text, also while the next suggestions are on their way', async () => {
+    render(<TripSearch />)
+    type('From', 'cl')
+    await screen.findByRole('option', { name: /^Clinic/ })
+    type('From', 'home')
+    expect(screen.queryByRole('option')).toBeNull()
+    expect(screen.queryByText('No matching stops')).toBeNull()
+    await screen.findByRole('option', { name: /^Home/ })
+  })
+
+  it('says when suggestions fail, keeps the text, and asks again when the field is used again', async () => {
+    stops.mockImplementationOnce(PROXY_PAGE)
+    render(<TripSearch />)
+    type('From', 'home')
+    expect(await screen.findByText(/suggestions aren’t available/)).toBeTruthy()
+    expect(field('From').value).toBe('home')
+    fireEvent.focus(field('From'))
+    expect(await screen.findByRole('option')).toBeTruthy()
+  })
+})
+
+describe('PLN-03: show direct trips', () => {
+  it('criterion 1: lists the times, operator, mode and fare', async () => {
+    render(<TripSearch />)
+    await pickHomeToCampus()
+    submit()
+    await heading('1 direct trip found')
+    const drawing = screen.getByRole('listitem').querySelector('.legs')?.textContent
+    for (const text of ['9:05 AM', 'Home', '27 min', 'Willowbend Bus', '9:32 AM', 'Campus']) {
+      expect(drawing).toContain(text)
+    }
+    expect(within(screen.getByRole('listitem')).getByText('Bus')).toBeTruthy()
+    expect(within(screen.getByRole('listitem')).getByText('$2.00')).toBeTruthy()
+  })
+
+  it('NFR-07: a screen reader hears the search and each trip as sentences, once', async () => {
+    render(<TripSearch />)
+    await pickHomeToCampus()
+    submit()
+    await heading('1 direct trip found')
+    const search = document.querySelector('.results p')
+    expect(search && spoken(search)).toBe(
+      'From Home, Maple Street, residential side, to Campus, College Avenue, main gate. ' +
+        'Leaving Monday, January 4, 2027, between 9:00 AM and 12:00 PM.',
+    )
+    expect(spokenTrips()).toEqual([
+      'Leaves Home at 9:05 AM, arrives at Campus at 9:32 AM. Bus by Willowbend Bus, 27 min. Fare $2.00.',
+    ])
+  })
+
+  it('criterion 2: keeps the API’s order, which is by earliest arrival', async () => {
+    itineraries.mockImplementation(() =>
+      found(
+        trip('2027-01-04T09:35:00', '2027-01-04T09:50:00', 125),
+        trip('2027-01-04T09:05:00', '2027-01-04T10:02:00', 200),
+      ),
+    )
+    render(<TripSearch />)
+    await pickHomeToCampus()
+    submit()
+    await heading('2 direct trips found')
+    const fares = screen.getAllByRole('listitem').map((item) => /\$\d+\.\d\d/.exec(item.textContent)?.[0])
+    expect(fares).toEqual(['$1.25', '$2.00'])
+  })
+
+  it('marks what happens after midnight as the next day', async () => {
+    itineraries.mockImplementation(() =>
+      found(
+        trip('2027-01-04T23:50:00', '2027-01-05T00:10:00'),
+        trip('2027-01-05T00:20:00', '2027-01-05T00:40:00'),
+      ),
+    )
+    render(<TripSearch />)
+    await pickHomeToCampus()
+    leaveAt('2027-01-04', '23:00')
+    submit()
+    await heading('2 direct trips found')
+    const drawings = screen.getAllByRole('listitem').map((item) => item.querySelector('.legs')?.textContent)
+    expect(drawings[0]).toMatch(/^11:50 PMHome.*12:10 AM \(next day\)Campus$/)
+    expect(drawings[1]).toMatch(/^12:20 AM \(next day\)Home.*12:40 AM \(next day\)Campus$/)
+    const trips = spokenTrips()
+    expect(trips[0]).toContain('Leaves Home at 11:50 PM, arrives at Campus at 12:10 AM (next day).')
+    expect(trips[1]).toContain('Leaves Home at 12:20 AM (next day), arrives at Campus at 12:40 AM (next day).')
+  })
+
+  it('PLN-05: shows the total of the itinerary, as the API calculated it', async () => {
+    const itinerary = trip('2027-01-04T09:05:00', '2027-01-04T09:32:00', 200)
+    itineraries.mockImplementation(() => found({ ...itinerary, total: { cents: 350, currency: 'USD' } }))
+    render(<TripSearch />)
+    await pickHomeToCampus()
+    submit()
+    expect(await screen.findByText('$3.50')).toBeTruthy()
+  })
+})
+
+describe('PLN-06, criterion 1: explain empty results', () => {
+  it('says that no direct trips were found, and searches three hours later on request', async () => {
+    itineraries.mockImplementationOnce(() => found())
+    render(<TripSearch />)
+    await pickHomeToCampus()
+    leaveAt('2027-01-04', '22:30')
+    submit()
+    await headingWithFocus('No direct trips found')
+    expect(screen.getByText(/^between 10:30 PM and 1:30 AM \(next day\)/)).toBeTruthy()
+    expect(screen.getByText(/a later search won’t find one either/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Search three hours later, from 1:30 AM (next day)' }))
+    await heading('1 direct trip found')
+    expect(lastQuery()).toEqual({ from: '1', to: '3', date: '2027-01-05', time: '01:30' })
+    // The form says what was searched.
+    expect([field('Date').value, field('Time').value]).toEqual(['2027-01-05', '01:30'])
+  })
+
+  it('searches later between the stops that were searched, also if the form was changed since', async () => {
+    itineraries.mockImplementation(() => found())
+    render(<TripSearch />)
+    await pickHomeToCampus()
+    submit()
+    await heading('No direct trips found')
+    type('From', 'something else')
+    fireEvent.click(screen.getByRole('button', { name: /^Search three hours later/ }))
+    await waitFor(() => expect(itineraries).toHaveBeenCalledTimes(2))
+    expect(lastQuery()).toEqual({ from: '1', to: '3', date: '2027-01-04', time: '12:00' })
+    expect(field('From').value).toBe('Home')
+  })
+})
+
+it('PLN-01, criterion 4: refuses a later search that is in the past by now, and moves to the error', async () => {
+  itineraries.mockImplementation(() => found())
+  render(<TripSearch />)
+  await pickHomeToCampus()
+  submit()
+  await heading('No direct trips found')
+  vi.setSystemTime(new Date('2027-01-04T17:05:00Z'))
+  fireEvent.click(screen.getByRole('button', { name: /^Search three hours later/ }))
+  expect(errorOf('Time')).toContain('has passed')
+  expect(document.activeElement).toBe(field('Time'))
+  expect(itineraries).toHaveBeenCalledTimes(1)
+})
+
+describe('NFR-09: a failed search shows a plain message and keeps what the rider typed', () => {
+  it('when the API never answers', async () => {
+    const limits: number[] = []
+    const limit = new AbortController()
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      limits.push(ms)
+      return limit.signal
+    })
+    itineraries.mockImplementation(
+      (_query, signal) => new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
+    )
+    render(<TripSearch />)
+    await pickHomeToCampus()
+    submit()
+    await waitFor(() => expect(itineraries).toHaveBeenCalled())
+    limit.abort()
+    await headingWithFocus('The search didn’t work')
+    expect(new Set(limits)).toEqual(new Set([10_000]))
+  })
+
+  const badShape = { itineraries: [{ legs: [], total: { cents: 2.5, currency: 'USD' } }] }
+
+  it.each<[string, Reply, RegExp]>([
+    [
+      'the API reports an error',
+      () => Response.json({ code: 'INTERNAL_SERVER_ERROR', message: 'Something went wrong on our side' }, { status: 500 }),
+      /Something went wrong on our side/,
+    ],
+    [
+      'a stop is gone',
+      () => Response.json({ code: 'UNKNOWN_STOP', message: 'Stop 3 doesn’t exist' }, { status: 400 }),
+      /no longer exists/,
+    ],
+    ['the network fails', UNREACHABLE, /can’t be reached/],
+    ['the proxy answers with its own page', PROXY_PAGE, /isn’t working right now/],
+    ['the error has another format', () => Response.json({ error: 'x' }, { status: 500 }), /isn’t working right now/],
+    ['the answer isn’t a list of trips', () => Response.json(badShape), /isn’t working right now/],
+  ])('when %s', async (_case, reply, message) => {
+    itineraries.mockImplementation(reply)
+    render(<TripSearch />)
+    await pickHomeToCampus()
+    leaveAt('2027-01-05', '08:15')
+    submit()
+    await headingWithFocus('The search didn’t work')
+    expect(screen.getByText(message)).toBeTruthy()
+    expect(['From', 'To', 'Date', 'Time'].map((label) => field(label).value)).toEqual([
+      'Home',
+      'Campus',
+      '2027-01-05',
+      '08:15',
+    ])
+  })
+
+  it.each<[string, Reply]>([
+    ['unreachable', UNREACHABLE],
+    ['a zone that the browser doesn’t know', () => Response.json({ timeZone: 'Mars/Olympus' })],
+  ])('when the town’s time zone is %s, instead of guessing the time', async (_case, reply) => {
+    town.mockImplementation(reply)
+    render(<TripSearch />)
+    await pickHomeToCampus()
+    submit()
+    await heading('The search didn’t work')
+    expect(itineraries).not.toHaveBeenCalled()
+
+    town.mockImplementation(() => Response.json({ timeZone: 'America/New_York' }))
+    submit()
+    await heading('1 direct trip found')
+  })
+})

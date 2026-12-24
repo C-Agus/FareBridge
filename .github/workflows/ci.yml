@@ -69,6 +69,11 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      # Accessibility, the 360-pixel width and the keyboard (NFR-07). Builds the client again to serve it.
+      - name: Install Chromium
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Test in a browser
+        run: npm run test:browser
 
   backlog:
     runs-on: ubuntu-latest
