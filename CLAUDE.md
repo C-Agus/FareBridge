@@ -20,7 +20,8 @@ Slice S0 is done: local stack (FND-01), migrations (FND-02), CI (FND-03) and the
 Slice S1 is done: the rider's home page finds stops and direct trips (PLN-01 to PLN-03, PLN-05, PLN-06, NFR-07,
 NFR-09) in a stored network (NET-01 to NET-05), and `docker compose up` loads a demo town (NET-06, `DemoNetwork`).
 Endpoints: `GET /api/town`, `GET /api/stops`, `GET /api/itineraries`. Transfers come with PLN-04 (S3).
-Next: S2a. Before S2b, a change request for the travel date of a booking (BKG-03, BKG-05).
+D21 then reopened NET-02, NET-04, PLN-01 and PLN-03: each stop gets its own time zone, which replaces the town's. It isn't
+built yet, and has to be before S2b, because bookings store local times and the travel date (BKG-03, BKG-05). Next: S2a.
 Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5 (S2 was split in D9); MVP = S0 through S3. Build S2c right after S2b: until S2c lands, confirmed
 bookings have no ledger entries.
 
@@ -36,7 +37,7 @@ bookings have no ledger entries.
 | `backlog/requirements.yaml` | **Single source of truth** for requirements (IDs like `SET-04`) |
 | `tools/build_backlog.py` | Validates the YAML and generates the docs and CSV |
 | `docs/backlog.md`, `docs/dependencies.md`, `backlog/backlog.csv` | **Generated. Never hand-edit** |
-| `docs/elicitation.md` | Scope, stakeholders, assumptions, open questions (Q1–Q9), glossary |
+| `docs/elicitation.md` | Scope, stakeholders, assumptions, open questions (Q1–Q10), glossary |
 | `docs/decisions.md` | Decision log; add new entries as the next D-number |
 | `docs/wireframes/` | Early UI sketches (HTML + PNG) |
 | `docs/screenshots/` | Screenshots of the running app, used in the README |
@@ -66,7 +67,7 @@ loads only with `farebridge.load-demo-network` on (D16).
   in the log. No endpoint saves data yet, so `ValidationException` isn't mapped: the first one that does must do it.
 - The API never asks its own clock what "now" is: it runs in UTC, and times are local to the town (D14, D19).
 - The client works out "now" from the device's clock and the town's time zone, `farebridge.town-time-zone`, which it
-  gets from `GET /api/town` (D20).
+  gets from `GET /api/town` (D20). D21 replaces this with a time zone per stop, not built yet.
 - Endpoint tests extend `ApiTest`, which sends real HTTP requests.
 
 ## Client conventions

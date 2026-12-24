@@ -384,3 +384,43 @@ PLN-06 and NFR-09). The first five points are the owner's rules, the rest is the
   on a page with nothing but plain fields. They are read when the rider moves to them.
 - **Overpass, an open font based on American road signs, is served with the client.** **Why:** loading it from another
   company's server would tell them about every visitor.
+
+## D21 — A time zone per stop, a travel date per booking, and a web address per search
+
+*2026-12-24.* **Decided**, as a change request (elicitation pass 8) to settle before slice S2b. The first three points
+are the owner's decisions, the rest are proposals, reviewed in the same pull request:
+
+- **Each stop has its own time zone** (NET-02). A departure is shown in the origin's local time and an arrival in the
+  destination's, as on a flight booking (PLN-03, PLN-04, BKG-05). This replaces the single town time zone of D14, D17
+  and D20. **Why:** a longer trip can cross a time zone, such as Tallahassee to Pensacola, and riders go by the clock
+  where they are. **Cost:** every stop needs one more fact, and every time shown needs its stop.
+- **A booking records the travel date of each leg, and the ticket shows it** (BKG-03, BKG-05). **Why:** scheduled trips
+  repeat every week, so "the 9:05 bus" doesn't say which run was bought.
+- **A trip search gets its own web address**, to share, bookmark and use with Back. It is recorded as PLN-10 and not built
+  now. This removes a cost that D20 accepted.
+- **All times of a trip are stored in the time zone of its route's first stop**, and converted for display (NET-04).
+  **Why:** local times can go backwards, because a bus that leaves at 9:00 Eastern can arrive at 8:30 Central. In one
+  zone they always increase, so the rule that PostgreSQL enforces (D14) stays as it is. GTFS, the common format for
+  transit schedules, stores a trip's times in one zone
+  [for the same reason](https://gtfs.org/documentation/schedule/reference/#stopstxt). **Cost:** what is stored isn't what
+  the rider sees, so the schedule screen (OPS-04) must say which zone a time is in.
+- **A trip starts at its clock time, and the rest of its times count real minutes from there.** This removes a cost that
+  D14 accepted, times an hour off on the nights when clocks change. **Why:** travel time and "has it left yet?" need the
+  real moment. **Cost:** a trip that starts in the hour the clocks skip or repeat needs a rule of its own when this is built.
+- **A time zone is a place-based name, such as `America/New_York`**, not an offset such as UTC-5. **Why:** an offset
+  ignores daylight saving time. It is stored with the stop, not worked out from the coordinates, which would need a map
+  of all zone borders. **Cost:** nothing notices a wrong zone on a stop.
+- **The origin decides "now", "today" and "past"** (PLN-01), and the date at the boarding stop decides the fare (PLN-05).
+  **Why:** that is where the rider boards. The rule of D19 is the same, now that a date depends on the place.
+- **A booking leg also records the date on which its trip starts.** **Why:** a rider who boards at 00:10 on Saturday can be
+  on Friday's run. Both dates are needed to find everyone booked on one run (OPS-04). The times are stored with their
+  zones, so a later change to a stop or schedule doesn't change what was sold.
+- **PLN-10 is a Should in slice S3.** **Why:** PLN-04 changes the results screen in that slice anyway, and nothing depends
+  on it. A search for a chosen time keeps that time in its address. One for "leave now" stays "now", because its time
+  would already have passed a minute later. **Cost:** a "leave now" link can show other trips than the sender saw.
+
+The demo stays one town in one time zone (A1), so tests, not the demo, cover a trip across zones. Which zone decides dates
+that belong to no stop, such as the start of a new commission rate, is an open question (Q10).
+
+Only the backlog changes here. NET-02, NET-04, PLN-01 and PLN-03 are open again until the code follows. It has to come
+before S2b, because bookings store these times. Until then the app uses the town's time zone, as in D20.

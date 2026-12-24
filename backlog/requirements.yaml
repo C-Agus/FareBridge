@@ -1,4 +1,4 @@
-# Product backlog — elicitation pass 6
+# Product backlog — elicitation pass 8
 #
 # Single source of truth for the backlog. docs/backlog.md, docs/dependencies.md
 # and backlog/backlog.csv are generated from this file by tools/build_backlog.py.
@@ -6,7 +6,7 @@
 
 meta:
   project: FareBridge
-  pass: 6
+  pass: 8
   date: 2026-12-24
   product_owner: Agustin Camus
 
@@ -172,9 +172,9 @@ requirements:
     layers: [API, DB]
     size: S
     statement: >
-      The system shall store stops with a name, coordinates and an optional short description, such as
-      "Main St, northbound side", that tells apart stops with the same name; a single stop may be served
-      by more than one operator so that it can act as a transfer point.
+      The system shall store stops with a name, coordinates, a time zone and an optional short
+      description, such as "Main St, northbound side", that tells apart stops with the same name; a single
+      stop may be served by more than one operator so that it can act as a transfer point.
     depends_on: [FND-02]
     acceptance:
       - Given a stop served by two operators' routes, when either route is queried, then both reference the same stop record.
@@ -183,6 +183,7 @@ requirements:
       - Given an existing stop, when another stop with the same name and a different description is saved, then it is accepted; if only one of the two has a description, that counts as different.
       - Given an existing stop, when another stop with the same name and the same description is saved, then it is rejected.
       - Given an existing stop without a description, when another stop with the same name and no description is saved, then it is rejected; a blank description counts as none.
+      - Given a stop whose time zone is missing or is not a known place-based name such as "America/New_York", when it is saved, then it is rejected; a fixed offset such as "UTC-5" is not accepted.
 
   - id: NET-03
     title: Store operator routes
@@ -217,13 +218,15 @@ requirements:
     size: M
     statement: >
       The system shall store scheduled trips for each route, with one time at every stop (at the last
-      stop, the arrival time) and the days of the week on which the trip starts. A trip may run past
-      midnight.
+      stop, the arrival time) and the days of the week on which the trip starts. All times and days of a
+      trip are in the time zone of its route's first stop. A trip may run past midnight.
     depends_on: [NET-03]
     acceptance:
       - Given a scheduled trip whose stop times are not strictly increasing along the route, when it is saved, then it is rejected.
       - Given a trip that runs Monday to Friday, when trips for a Saturday are requested, then it is not returned.
       - Given a trip that starts on a Friday at 23:50 and arrives at 00:10, when it is saved, then it is accepted, and it is returned for that Friday but not for the Saturday.
+      - Given a trip stored as leaving a stop in Eastern Time at 09:00 and reaching a stop in Central Time at 09:30, when its times for a date are read, then the arrival is 08:30 in the local time of the second stop.
+      - Given a trip stored as running from 23:30 to 03:30, when its times are read for the night on which clocks go forward or back, then the ride still takes four hours.
 
   - id: NET-05
     title: Store operator fares
@@ -274,13 +277,13 @@ requirements:
     size: S
     statement: >
       As a rider, I want to enter an origin, a destination and either "leave now" or a departure date and
-      time, today or in the future, so that I can find trips that suit me.
+      time, today or in the future, in the local time of the origin, so that I can find trips that suit me.
     depends_on: [FND-01, NET-02]
     acceptance:
       - Given the search form, when origin and destination are the same stop, then the search is not submitted and an inline message explains why.
       - Given the search form, when origin or destination is empty, then the field is marked as required.
-      - Given a valid search for today or a future date, when it is submitted, then the request contains both stop IDs, the date and the time; for "leave now", these are the current date and time in the town.
-      - Given the search form, when the chosen date is in the past, or is today with a time that has passed, in the town's time zone, then the search is not submitted and an inline message explains why.
+      - Given a valid search for today or a future date, when it is submitted, then the request contains both stop IDs, the date and the time; for "leave now", these are the current date and time at the origin.
+      - Given the search form, when the chosen date is in the past, or is today with a time that has passed, in the origin's time zone, then the search is not submitted and an inline message explains why.
       - Given a stop with a description, when it is offered or shown as the origin or destination, then its description is shown with its name.
 
   - id: PLN-02
@@ -313,15 +316,17 @@ requirements:
     layers: [UI, API, DB]
     size: L
     statement: >
-      As a rider, I want to see direct trips on a single operator between my two stops, with departure
-      and arrival times, operator, mode and fare, so that I can choose one. A trip whose operator has no
-      fare on the date I would board is not offered.
+      As a rider, I want to see direct trips on a single operator between my two stops, with the departure
+      in the local time of the origin, the arrival in the local time of the destination, operator, mode and
+      fare, so that I can choose one. A trip whose operator has no fare on the date I would board is not
+      offered.
     depends_on: [PLN-01, NET-04, NET-05]
     acceptance:
       - Given a direct scheduled trip departing within three hours of the requested time, when the rider searches, then it is listed with departure time, arrival time, operator, mode and fare.
       - Given several itineraries, when results are shown, then they are sorted by earliest arrival.
       - Given an operator whose status is suspended, when the rider searches, then that operator's trips are not returned.
       - Given an operator with no fare in force on the date the rider would board, when the rider searches, then that operator's trips are not returned.
+      - Given an origin in Eastern Time and a destination in Central Time, when a trip that leaves at 9:00 AM and takes three hours is listed, then it shows arrival at 11:00 AM and a travel time of three hours, and names the time zone of each time.
 
   - id: PLN-04
     title: Return itineraries that transfer between operators
@@ -341,7 +346,7 @@ requirements:
       - Given the seeded network, when the rider searches between the two demo endpoints, then an itinerary with one transfer between two operators is returned.
       - Given a connection where the next leg leaves less than the minimum transfer time (default 3 minutes) after arrival, when itineraries are built, then that connection is not offered.
       - Given itineraries needing three or more transfers, when the rider searches, then they are not returned.
-      - Given a multi-leg itinerary, when it is displayed, then each leg shows its operator, mode, times and fare, in order.
+      - Given a multi-leg itinerary, when it is displayed, then each leg shows its operator, mode, times and fare, in order, with each time in the local time of its stop.
 
   - id: PLN-05
     title: Calculate itinerary fare
@@ -355,7 +360,7 @@ requirements:
     size: S
     statement: >
       The system shall calculate an itinerary's total fare as the sum of each leg's fare, using each
-      operator's fare in force on the date the rider boards that leg.
+      operator's fare in force on the date the rider boards that leg, in the local time of the boarding stop.
     depends_on: [NET-05, PLN-03]
     acceptance:
       - Given legs on Operator A ($2.00) and Operator B ($1.50), when the itinerary fare is calculated, then the total is $3.50.
@@ -431,6 +436,28 @@ requirements:
       - Given a scheduled trip with accessibility information, when an itinerary that uses it is shown, then the leg shows that information.
       - Given a scheduled trip without accessibility information, when an itinerary that uses it is shown, then the leg says that the information is not available.
     notes: Not in the MVP (Q9, D17). This is about vehicles; the accessibility of the app's own screens is NFR-07.
+
+  - id: PLN-10
+    title: Give each trip search its own web address
+    type: Functional
+    epic: PLN
+    slice: S3
+    priority: Should
+    actor: Rider
+    source: Rider
+    layers: [UI]
+    size: S
+    statement: >
+      As a rider, I want each trip search to have its own web address, so that I can share it, bookmark it
+      and use the browser's Back button.
+    depends_on: [PLN-03]
+    acceptance:
+      - Given results for a chosen date and time, when their address is opened in another browser before that time, then the same stops, date and time are searched without entering anything.
+      - Given results for "leave now", when their address is opened later, then the same stops are searched for the current date and time at the origin.
+      - Given two searches one after the other, when the rider presses Back, then the form and results of the first search are shown again.
+      - Given an address whose date and time have passed, when it is opened, then the form is filled in, no search is made, and a message explains why.
+      - Given an address with an unknown stop or an invalid date or time, when it is opened, then the search form is shown with a message, not an error page.
+    notes: Requested by the owner on 2026-12-24 (D21). The address holds only the search, never anything about the rider.
 
   # ------------------------------------------------------------- Accounts & roles
   - id: ACC-01
@@ -573,11 +600,16 @@ requirements:
     size: M
     statement: >
       The system shall store each booking with one booking leg per itinerary leg, recording the
-      operator, scheduled trip, stops, times and the fare charged at the moment of booking.
+      operator, scheduled trip, the date on which that trip starts, the stops, the departure and arrival
+      (each with its date, local time and time zone), and the fare charged at the moment of booking. The
+      travel date of a leg is its departure date.
     depends_on: [NET-04, NET-05, ACC-01]
     acceptance:
       - Given a confirmed booking, when the operator later changes its fare, then the booking's stored leg fares and total are unchanged.
       - Given a two-leg itinerary, when it is booked, then the booking has two legs in travel order.
+      - Given a scheduled trip that runs every Monday, when it is booked for two different Mondays, then each booking leg records its own travel date.
+      - Given a trip that starts on a Friday at 23:50, when a rider books it from a stop it leaves at 00:10, then the leg records Saturday as the travel date and Friday as the date on which the trip starts.
+      - Given a leg from a stop in Eastern Time to one in Central Time, when it is booked, then its departure is recorded in Eastern Time and its arrival in Central Time.
 
   - id: BKG-04
     title: Never charge twice for the same checkout
@@ -607,11 +639,12 @@ requirements:
     layers: [UI, API]
     size: S
     statement: >
-      As a rider, I want a ticket showing my booking reference and every leg after paying, so that I can
-      show it when I board any operator's vehicle.
+      As a rider, I want a ticket showing my booking reference and every leg with its travel date after
+      paying, so that I can show it when I board any operator's vehicle.
     depends_on: [BKG-02]
     acceptance:
-      - Given a confirmed booking, when payment completes, then the ticket shows the booking reference, each leg's operator, stops and times, and the total paid.
+      - Given a confirmed booking, when payment completes, then the ticket shows the booking reference, each leg's operator, stops, travel date and times, and the total paid.
+      - Given a booked leg between stops in different time zones, when its ticket is shown, then each time is in the local time of its stop and names its time zone.
 
   - id: BKG-06
     title: View my trips

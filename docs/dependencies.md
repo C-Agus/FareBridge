@@ -13,7 +13,7 @@ flowchart LR
   S2a["S2a Accounts and roles<br/>9 requirements"]
   S2b["S2b Book and pay (mock)<br/>7 requirements"]
   S2c["S2c Ledger<br/>4 requirements"]
-  S3["S3 Multi-operator trip with revenue split<br/>5 requirements"]
+  S3["S3 Multi-operator trip with revenue split<br/>6 requirements"]
   S4["S4 Operator self-service<br/>7 requirements"]
   S5["S5 Settlement and administration<br/>10 requirements"]
   BL["BL Unscheduled backlog<br/>6 requirements"]
@@ -39,7 +39,7 @@ S0–S3 (thick borders) form the MVP. Each slice builds on the one before it. Th
 | S0 | S2c | 1 |
 | S0 | BL | 1 |
 | S1 | S2b | 3 |
-| S1 | S3 | 3 |
+| S1 | S3 | 4 |
 | S1 | S4 | 4 |
 | S1 | S5 | 1 |
 | S1 | BL | 1 |
@@ -263,12 +263,14 @@ flowchart TB
   PLN03["PLN-03 (S1)<br/>Return single-operator itineraries"]:::ext
   SET02["SET-02 (S2c)<br/>Write ledger entries when a booking is confirmed"]:::ext
   PLN04["PLN-04 · Must<br/>Return itineraries that transfer between operators"]
+  PLN10["PLN-10 · Should<br/>Give each trip search its own web address"]
   BKG07["BKG-07 · Must<br/>Book a multi-operator itinerary in one checkout"]
   SET03["SET-03 · Must<br/>Split a multi-operator fare between operators"]
   SET04["SET-04 · Must<br/>Exact rounding rule for money"]
   NFR06["NFR-06 · Should<br/>Trip search response time"]
   PLN03 --> PLN04
   NET06 --> PLN04
+  PLN03 --> PLN10
   BKG02 --> BKG07
   PLN04 --> BKG07
   SET02 --> SET03
@@ -400,7 +402,7 @@ A dependency-respecting order (every requirement appears after everything it dep
 - **S2a:** [NFR-01](backlog.md#nfr-01) → [ACC-01](backlog.md#acc-01) → [ACC-02](backlog.md#acc-02) → [ACC-03](backlog.md#acc-03) → [NFR-02](backlog.md#nfr-02) → [NFR-10](backlog.md#nfr-10) → [NFR-11](backlog.md#nfr-11) → [NFR-12](backlog.md#nfr-12) → [NFR-13](backlog.md#nfr-13)
 - **S2b:** [BKG-03](backlog.md#bkg-03) → [BKG-06](backlog.md#bkg-06) → [SET-01](backlog.md#set-01) → [BKG-01](backlog.md#bkg-01) → [BKG-02](backlog.md#bkg-02) → [BKG-04](backlog.md#bkg-04) → [BKG-05](backlog.md#bkg-05)
 - **S2c:** [SET-02](backlog.md#set-02) → [NFR-04](backlog.md#nfr-04) → [NFR-05](backlog.md#nfr-05) → [NFR-08](backlog.md#nfr-08)
-- **S3:** [PLN-04](backlog.md#pln-04) → [BKG-07](backlog.md#bkg-07) → [NFR-06](backlog.md#nfr-06) → [SET-04](backlog.md#set-04) → [SET-03](backlog.md#set-03)
+- **S3:** [PLN-04](backlog.md#pln-04) → [BKG-07](backlog.md#bkg-07) → [NFR-06](backlog.md#nfr-06) → [PLN-10](backlog.md#pln-10) → [SET-04](backlog.md#set-04) → [SET-03](backlog.md#set-03)
 - **S4:** [ADM-01](backlog.md#adm-01) → [ACC-04](backlog.md#acc-04) → [OPS-01](backlog.md#ops-01) → [OPS-02](backlog.md#ops-02) → [OPS-03](backlog.md#ops-03) → [OPS-04](backlog.md#ops-04) → [OPS-05](backlog.md#ops-05)
 - **S5:** [ADM-02](backlog.md#adm-02) → [ADM-03](backlog.md#adm-03) → [ADM-04](backlog.md#adm-04) → [SET-05](backlog.md#set-05) → [BKG-08](backlog.md#bkg-08) → [SET-06](backlog.md#set-06) → [SET-07](backlog.md#set-07) → [OPS-06](backlog.md#ops-06) → [SET-08](backlog.md#set-08) → [ADM-05](backlog.md#adm-05)
 - **BL:** [ACC-05](backlog.md#acc-05) → [NFR-14](backlog.md#nfr-14) → [NFR-15](backlog.md#nfr-15) → [PLN-07](backlog.md#pln-07) → [PLN-08](backlog.md#pln-08) → [PLN-09](backlog.md#pln-09)
@@ -421,13 +423,14 @@ A dependency-respecting order (every requirement appears after everything it dep
 | [NET-06](backlog.md#net-06) | Seeded small-town demo network | S1 | Must | [NET-03](backlog.md#net-03), [NET-04](backlog.md#net-04), [NET-05](backlog.md#net-05) | [PLN-04](backlog.md#pln-04) |
 | [PLN-01](backlog.md#pln-01) | Enter a trip search | S1 | Must | [FND-01](backlog.md#fnd-01), [NET-02](backlog.md#net-02) | [NFR-07](backlog.md#nfr-07), [PLN-02](backlog.md#pln-02), [PLN-03](backlog.md#pln-03) |
 | [PLN-02](backlog.md#pln-02) | Find stops by name | S1 | Should | [NET-02](backlog.md#net-02), [PLN-01](backlog.md#pln-01) | — |
-| [PLN-03](backlog.md#pln-03) | Return single-operator itineraries | S1 | Must | [PLN-01](backlog.md#pln-01), [NET-04](backlog.md#net-04), [NET-05](backlog.md#net-05) | [ADM-02](backlog.md#adm-02), [PLN-04](backlog.md#pln-04), [PLN-05](backlog.md#pln-05), [PLN-06](backlog.md#pln-06), [PLN-09](backlog.md#pln-09) |
+| [PLN-03](backlog.md#pln-03) | Return single-operator itineraries | S1 | Must | [PLN-01](backlog.md#pln-01), [NET-04](backlog.md#net-04), [NET-05](backlog.md#net-05) | [ADM-02](backlog.md#adm-02), [PLN-04](backlog.md#pln-04), [PLN-05](backlog.md#pln-05), [PLN-06](backlog.md#pln-06), [PLN-09](backlog.md#pln-09), [PLN-10](backlog.md#pln-10) |
 | [PLN-04](backlog.md#pln-04) | Return itineraries that transfer between operators | S3 | Must | [PLN-03](backlog.md#pln-03), [NET-06](backlog.md#net-06) | [BKG-07](backlog.md#bkg-07), [NFR-06](backlog.md#nfr-06), [PLN-07](backlog.md#pln-07), [PLN-08](backlog.md#pln-08) |
 | [PLN-05](backlog.md#pln-05) | Calculate itinerary fare | S1 | Must | [NET-05](backlog.md#net-05), [PLN-03](backlog.md#pln-03) | [BKG-01](backlog.md#bkg-01) |
 | [PLN-06](backlog.md#pln-06) | Explain empty results | S1 | Should | [PLN-03](backlog.md#pln-03) | — |
 | [PLN-07](backlog.md#pln-07) | Show the itinerary on a map | BL | Could | [PLN-04](backlog.md#pln-04) | — |
 | [PLN-08](backlog.md#pln-08) | Walking legs between nearby stops | BL | Won't | [PLN-04](backlog.md#pln-04) | — |
 | [PLN-09](backlog.md#pln-09) | Show vehicle accessibility information | BL | Could | [PLN-03](backlog.md#pln-03) | — |
+| [PLN-10](backlog.md#pln-10) | Give each trip search its own web address | S3 | Should | [PLN-03](backlog.md#pln-03) | — |
 | [ACC-01](backlog.md#acc-01) | Rider registration | S2a | Must | [FND-02](backlog.md#fnd-02), [NFR-01](backlog.md#nfr-01) | [ACC-02](backlog.md#acc-02), [BKG-03](backlog.md#bkg-03), [NFR-15](backlog.md#nfr-15) |
 | [ACC-02](backlog.md#acc-02) | Sign in and sign out | S2a | Must | [ACC-01](backlog.md#acc-01) | [ACC-03](backlog.md#acc-03), [ACC-05](backlog.md#acc-05), [BKG-01](backlog.md#bkg-01), [NFR-10](backlog.md#nfr-10), [NFR-12](backlog.md#nfr-12), [NFR-13](backlog.md#nfr-13) |
 | [ACC-03](backlog.md#acc-03) | Role-based access control | S2a | Must | [ACC-02](backlog.md#acc-02) | [ACC-04](backlog.md#acc-04), [ADM-01](backlog.md#adm-01), [ADM-03](backlog.md#adm-03), [ADM-05](backlog.md#adm-05), [BKG-06](backlog.md#bkg-06), [NFR-02](backlog.md#nfr-02), [NFR-11](backlog.md#nfr-11), [SET-06](backlog.md#set-06) |
@@ -477,4 +480,4 @@ A dependency-respecting order (every requirement appears after everything it dep
 | [NFR-15](backlog.md#nfr-15) | Rider data is kept for a limited time and can be deleted | BL | Could | [ACC-01](backlog.md#acc-01), [BKG-06](backlog.md#bkg-06), [NFR-05](backlog.md#nfr-05) | — |
 
 **No dependencies (start points):** FND-01  
-**Nothing depends on them (end points):** FND-04, PLN-02, PLN-06, PLN-07, PLN-08, PLN-09, ACC-05, BKG-04, BKG-05, BKG-08, OPS-01, OPS-02, OPS-04, OPS-06, ADM-04, ADM-05, NFR-02, NFR-04, NFR-06, NFR-07, NFR-08, NFR-09, NFR-10, NFR-11, NFR-12, NFR-13, NFR-14, NFR-15
+**Nothing depends on them (end points):** FND-04, PLN-02, PLN-06, PLN-07, PLN-08, PLN-09, PLN-10, ACC-05, BKG-04, BKG-05, BKG-08, OPS-01, OPS-02, OPS-04, OPS-06, ADM-04, ADM-05, NFR-02, NFR-04, NFR-06, NFR-07, NFR-08, NFR-09, NFR-10, NFR-11, NFR-12, NFR-13, NFR-14, NFR-15
