@@ -21,4 +21,12 @@ public record Money(long cents, Currency currency) {
     public static Money usd(long cents) {
         return new Money(cents, USD);
     }
+
+    /** The exact sum. Throws rather than mixing currencies or passing the largest number a long can hold. */
+    public Money plus(Money other) {
+        if (!currency.equals(other.currency)) {
+            throw new IllegalArgumentException("Can't add " + other.currency + " to " + currency);
+        }
+        return new Money(Math.addExact(cents, other.cents), currency);
+    }
 }

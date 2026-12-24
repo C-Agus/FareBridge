@@ -17,25 +17,25 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @Import(NetworkTest.TemporaryDatabase.class)
-abstract class NetworkTest {
+public abstract class NetworkTest {
 
     @Autowired
-    JdbcClient jdbc;
+    protected JdbcClient jdbc;
 
     @Autowired
-    OperatorRepository operators;
+    protected OperatorRepository operators;
 
     @Autowired
-    StopRepository stops;
+    protected StopRepository stops;
 
     @Autowired
-    RouteRepository routes;
+    protected RouteRepository routes;
 
     @Autowired
-    ScheduledTripRepository trips;
+    protected ScheduledTripRepository trips;
 
     @Autowired
-    OperatorFareRepository fares;
+    protected OperatorFareRepository fares;
 
     /** A new table that references one of these must be added to the list. */
     @BeforeEach
@@ -47,12 +47,12 @@ abstract class NetworkTest {
                 .update();
     }
 
-    int rowsIn(String table) {
+    protected int rowsIn(String table) {
         return jdbc.sql("SELECT count(*) FROM " + table).query(Integer.class).single();
     }
 
-    long stop(String name) {
-        return stops.save(new NewStop(name, 30.44, -84.28)).id();
+    protected long stop(String name) {
+        return stops.save(new NewStop(name, null, 30.44, -84.28)).id();
     }
 
     /** Spring closes the database, which drops it, when the tests are over. */

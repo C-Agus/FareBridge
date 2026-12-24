@@ -7,8 +7,8 @@ append-only ledger that reconciles to the cent.
 **Status:** requirements and design are done (66 requirements in thin, end-to-end slices).
 Slice S0 is done: the three tiers run together locally, the API applies its database migrations, and
 CI checks every pull request. Slice S1 is in progress: the API stores operators, stops, routes,
-scheduled trips and fares, and loads a [demo town](#demo-town), with no screens or endpoints for them
-yet. Built with an AI coding agent (Claude) under human review: every change is an issue, a branch and
+scheduled trips and fares, loads a [demo town](#demo-town), and has endpoints that
+[find stops and direct trips](#try-the-trip-search), with no screens for them yet. Built with an AI coding agent (Claude) under human review: every change is an issue, a branch and
 a pull request that the owner reviews and merges (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 **Origin:** FareBridge began as a CEN4020 Software Engineering project at Florida State University
@@ -44,9 +44,9 @@ delete the data too. If a port is taken, copy `.env.example` to `.env` and chang
 
 ### Demo town
 
-`docker compose up` loads Willowbend, a small fictional town, for the trip search to use once it
-exists. The demo trip is **Home to Clinic**. No operator runs the whole way, so it needs a transfer: for
-example the bus from Home at 9:05, reaching Transfer Stop at 9:20, then the shuttle at 9:26, reaching
+`docker compose up` loads Willowbend, a small fictional town, for the trip search. The demo
+trip is **Home to Clinic**. No operator runs the whole way, so it needs a transfer, which the search can't
+plan yet: for example the bus from Home at 9:05, reaching Transfer Stop at 9:20, then the shuttle at 9:26, reaching
 the clinic at 9:39, for $3.50.
 
 | Operator | Mode | Route (both directions) | Fare per leg | Departures, Monday to Friday | Departures, weekends |
@@ -58,8 +58,9 @@ the clinic at 9:39, for $3.50.
 The data is in [`DemoNetwork.java`](api/src/main/java/com/farebridge/network/DemoNetwork.java).
 
 It loads when the API starts, and **only if the database has no operators, stops or routes**. An existing
-database volume without any gets the town the next time you run `docker compose up --build`. If yours has
-some, or you changed `DemoNetwork.java`, start again with an empty database. **`--volumes` deletes all the
+database volume without any gets the town the next time you run `docker compose up --build`. **If you ran the
+demo town before its stops had descriptions, your database keeps the old stops, without them.** To get the new
+ones, or if you changed `DemoNetwork.java`, start again with an empty database. **`--volumes` deletes all the
 data in your local database:**
 
 ```bash
@@ -69,6 +70,24 @@ docker compose up --build
 
 To start without the town, copy `.env.example` to `.env` and set `LOAD_DEMO_NETWORK=false` there. Outside
 Docker Compose the setting is off unless you set `LOAD_DEMO_NETWORK=true`.
+
+### Try the trip search
+
+There are no screens for it yet, but these addresses open in any browser while the stack runs with the demo
+town. The stop IDs are the ones a new database gets: Home 1, Transfer Stop 2, Campus 3, Library 4, Clinic 5,
+Riverside 6.
+
+| Address | What it answers |
+|---|---|
+| <http://localhost:3000/api/stops?name=li> | Stops with "li" in their name: Library, which starts with it, then Clinic |
+| <http://localhost:3000/api/itineraries?from=1&to=2&date=2027-01-04&time=09:00> | Home to Transfer Stop on a Monday: six buses, from 9:05 to 11:35 |
+| <http://localhost:3000/api/itineraries?from=1&to=2&date=2027-01-09&time=09:00> | The same on a Saturday: three buses |
+| <http://localhost:3000/api/itineraries?from=1&to=5&date=2027-01-04&time=09:00> | Home to Clinic: an empty list, because it needs a transfer |
+| <http://localhost:3000/api/itineraries?from=1&to=1&date=2027-01-04&time=09:00> | An error: the same stop twice |
+
+The date and time are local to the town, and the search covers the three hours from then. An itinerary is a
+list of legs with the fare of each and a total. Money is in whole cents: `{"cents":200,"currency":"USD"}` is
+$2.00. Errors have two fields, a `code` and a `message`.
 
 ### Tests
 
@@ -94,7 +113,7 @@ The API tests create their own temporary databases and never touch the developme
 
 ## Backlog at a glance
 
-66 requirements after six elicitation passes, organised into **thin slices**: increments that
+66 requirements after seven elicitation passes, organised into **thin slices**: increments that
 each work end to end through all three tiers and can be demoed.
 
 ```mermaid

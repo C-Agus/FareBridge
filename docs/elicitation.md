@@ -1,4 +1,4 @@
-# Requirements elicitation — passes 1 to 6
+# Requirements elicitation — passes 1 to 7
 
 This document records the context behind the backlog: the problem, who the stakeholders are, how
 things work today versus with the platform, what is in and out of scope, the assumptions made,
@@ -172,10 +172,11 @@ These track how requirements change over time. Pass 1 is the baseline.
 | 4 | 2026-12-22 | 0 | 1 changed (NET-04: one time per stop, and trips may run past midnight) | 59 |
 | 5 | 2026-12-23 | 1 (PLN-09: vehicle accessibility information) | 3 changed (NET-02: optional stop description; PLN-01: search today or a future date, and show the description; PLN-02: show the description) | 60 |
 | 6 | 2026-12-24 | 6 (NFR-10 to NFR-13: sign-in security; NFR-14: backups; NFR-15: rider data retention and deletion) | 2 changed (NFR-07: now a Must, covers every screen, adds keyboard and screen reader checks; NFR-08: allows checks done by a person) | 66 |
+| 7 | 2026-12-24 | 0 | 2 changed (PLN-03: a trip whose operator has no fare is not offered; PLN-05: the date that decides the fare is the one on which the rider boards the leg) | 66 |
 
 Pass 2 also retired constraint C3 and added goal G1. Neither is a backlog requirement, so they
 aren't counted above. The reasons are in [decisions.md](decisions.md): D9 for pass 2, D13 for pass 3,
-D14 for pass 4, D17 for pass 5, D18 for pass 6. Pass 5 also closed open questions Q4 and Q9.
+D14 for pass 4, D17 for pass 5, D18 for pass 6, D19 for pass 7. Pass 5 also closed open questions Q4 and Q9.
 
 Later passes should record how many requirements were added and changed. Falling velocity and low
 volatility are the signal that requirements are stable enough to design and build against.

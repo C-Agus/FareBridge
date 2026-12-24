@@ -11,8 +11,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * NFR-03, criterion 2, for the money type alone, with the API's own JSON configuration. No endpoint returns
- * money yet: PLN-03 must test a real response.
+ * NFR-03, criterion 2, for the money type alone, with the API's own JSON configuration. ItineraryEndpointTest
+ * checks a real response.
  */
 @JsonTest
 class MoneyJsonTest {

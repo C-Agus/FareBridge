@@ -1,0 +1,31 @@
+package com.farebridge.planning;
+
+import com.farebridge.money.Money;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/** One way to get from origin to destination: its legs in travel order. For now there is always one (PLN-04). */
+record Itinerary(List<Leg> legs) {
+
+    Itinerary {
+        legs = List.copyOf(legs);
+        if (legs.isEmpty()) {
+            throw new IllegalArgumentException("An itinerary needs at least one leg");
+        }
+    }
+
+    /** The sum of the legs' fares (PLN-05). Calculated, never stored, so it can't disagree with them. */
+    @JsonProperty("total")
+    Money total() {
+        return legs.stream().map(Leg::fare).reduce(Money::plus).orElseThrow();
+    }
+
+    LocalDateTime departure() {
+        return legs.getFirst().departure();
+    }
+
+    LocalDateTime arrival() {
+        return legs.getLast().arrival();
+    }
+}
