@@ -375,9 +375,12 @@ PLN-06 and NFR-09). The first five points are the owner's rules, the rest is the
 - **Browser checks use Playwright and axe in the `client` job**, with stand-in replies instead of the API. **Why:** jsdom
   can't measure contrast or layout, and fixed replies make every state repeatable. **Cost:** the replies could drift
   from the real API, so the smoke test makes the same requests to the real stack, and the client checks every reply.
-- **What a screen reader says was checked by ear, and differs from what the scan accepts.** The owner's check with Orca
-  failed on a page without axe violations. So required fields say "(required)" in their label, each trip is read as
-  sentences instead of the pieces of its drawing, and "Leave now" and "Leave at" are below each other, because Orca's Down
-  key moves by line. **Cost:** each trip is written twice in the page, from the same data.
+- **What a screen reader says was checked by ear, because the scan can't judge it.** The owner's checks with Orca failed
+  on a page without axe violations. So required fields say "(required)" in their label, the hint inside an empty stop
+  field is also its description, and each suggestion, the search and each trip are read as sentences instead of the
+  pieces of their drawing. "Leave now" and "Leave at" are below each other, because Orca's Down key moves by line.
+  **Cost:** these texts are twice in the page, from the same data.
+- **Known limit:** when Orca reads a whole page aloud, as it does after loading it, it skips every empty text field, also
+  on a page with nothing but plain fields. They are read when the rider moves to them.
 - **Overpass, an open font based on American road signs, is served with the client.** **Why:** loading it from another
   company's server would tell them about every visitor.

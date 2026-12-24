@@ -41,13 +41,14 @@ afterEach(() => {
 
 const field = (label: string) =>
   screen.getByLabelText<HTMLInputElement>(label.startsWith('Leave') ? label : `${label} (required)`)
-/** What a screen reader says for each trip. The drawing of it is only for the eye. */
-const spokenTrips = () =>
-  screen.getAllByRole('listitem').map((item) => {
-    const copy = item.cloneNode(true) as HTMLElement
-    copy.querySelectorAll('[aria-hidden=true]').forEach((hidden) => hidden.remove())
-    return copy.textContent
-  })
+/** What a screen reader says for an element, without what is only for the eye. */
+function spoken(element: Element): string {
+  const copy = element.cloneNode(true) as Element
+  copy.querySelectorAll('[aria-hidden=true]').forEach((hidden) => hidden.remove())
+  return copy.textContent
+}
+const spokenTrips = () => screen.getAllByRole('listitem').map(spoken)
+const spokenOptions = async () => (await screen.findAllByRole('option')).map(spoken)
 const type = (label: string, text: string) => fireEvent.change(field(label), { target: { value: text } })
 const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Find trips' }))
 const heading = (name: string | RegExp) => screen.findByRole('heading', { name })
@@ -102,6 +103,17 @@ describe('PLN-01: enter a trip search', () => {
     expect(errorOf('To')).toMatch(/^Required/)
     expect(document.activeElement).toBe(field('From'))
     expect(itineraries).not.toHaveBeenCalled()
+  })
+
+  it('NFR-07: a screen reader hears what to type in an empty field', () => {
+    render(<TripSearch />)
+    const hint = () => {
+      const ids = field('From').getAttribute('aria-describedby')?.split(' ') ?? []
+      return ids.map((id) => document.getElementById(id)?.textContent)
+    }
+    expect(hint()).toEqual(['Type a stop name'])
+    type('From', 'h')
+    expect(hint()).toEqual([])
   })
 
   it('typed text alone is not a stop, also if it is the exact name', async () => {
@@ -189,7 +201,8 @@ describe('PLN-01: enter a trip search', () => {
   it('criterion 5: shows the description of a stop when offered, picked and searched', async () => {
     render(<TripSearch />)
     type('From', 'Home')
-    expect((await screen.findByRole('option')).textContent).toBe('HomeMaple Street, residential side')
+    expect(await spokenOptions()).toEqual(['Home, Maple Street, residential side'])
+    expect(screen.getByText('Maple Street, residential side')).toBeTruthy()
     fireEvent.click(screen.getByRole('option'))
     expect(field('From').getAttribute('aria-describedby')).toBeTruthy()
     expect(document.getElementById(field('From').getAttribute('aria-describedby')!)?.textContent).toBe(HOME.description)
@@ -248,13 +261,13 @@ describe('PLN-02: find stops by name', () => {
     const active = () => {
       const selected = screen.getAllByRole('option', { selected: true })
       expect(selected.map((option) => option.id)).toEqual([field('From').getAttribute('aria-activedescendant')])
-      return selected[0]?.textContent
+      return selected[0] && spoken(selected[0])
     }
     const visited = ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowUp'].map((key) => {
       fireEvent.keyDown(field('From'), { key })
       return active()
     })
-    const [north, south] = ['Main StNorthbound side', 'Main St']
+    const [north, south] = ['Main St, Northbound side', 'Main St']
     expect(visited).toEqual([north, south, north, south, north])
 
     fireEvent.keyDown(field('From'), { key: 'ArrowDown' })
@@ -273,7 +286,7 @@ describe('PLN-02: find stops by name', () => {
     fireEvent.keyDown(field('From'), { key: 'ArrowDown' })
     await waitFor(() => expect(stops).toHaveBeenLastCalledWith('mai'))
     await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(screen.getByRole('option', { selected: true }).textContent).toBe('Main StNorthbound side')
+    expect(spoken(screen.getByRole('option', { selected: true }))).toBe('Main St, Northbound side')
   })
 
   it('criterion 1: suggests from two characters on', async () => {
@@ -282,9 +295,7 @@ describe('PLN-02: find stops by name', () => {
     await new Promise((resolve) => setTimeout(resolve, 250))
     expect(stops).not.toHaveBeenCalled()
     type('From', 'mp')
-    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual([
-      'CampusCollege Avenue, main gate',
-    ])
+    expect(await spokenOptions()).toEqual(['Campus, College Avenue, main gate'])
     expect(stops).toHaveBeenCalledExactlyOnceWith('mp')
   })
 
@@ -298,10 +309,7 @@ describe('PLN-02: find stops by name', () => {
   it('criterion 3: tells apart stops with the same name', async () => {
     render(<TripSearch />)
     type('From', 'main')
-    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual([
-      'Main StNorthbound side',
-      'Main St',
-    ])
+    expect(await spokenOptions()).toEqual(['Main St, Northbound side', 'Main St'])
   })
 
   it('never offers a stop that doesn’t match the text, also while the next suggestions are on their way', async () => {
@@ -339,11 +347,16 @@ describe('PLN-03: show direct trips', () => {
     expect(within(screen.getByRole('listitem')).getByText('$2.00')).toBeTruthy()
   })
 
-  it('NFR-07: a screen reader hears each trip as sentences, once', async () => {
+  it('NFR-07: a screen reader hears the search and each trip as sentences, once', async () => {
     render(<TripSearch />)
     await pickHomeToCampus()
     submit()
     await heading('1 direct trip found')
+    const search = document.querySelector('.results p')
+    expect(search && spoken(search)).toBe(
+      'From Home, Maple Street, residential side, to Campus, College Avenue, main gate. ' +
+        'Leaving Monday, January 4, 2027, between 9:00 AM and 12:00 PM.',
+    )
     expect(spokenTrips()).toEqual([
       'Leaves Home at 9:05 AM, arrives at Campus at 9:32 AM. Bus by Willowbend Bus, 27 min. Fare $2.00.',
     ])
@@ -379,9 +392,9 @@ describe('PLN-03: show direct trips', () => {
     const drawings = screen.getAllByRole('listitem').map((item) => item.querySelector('.legs')?.textContent)
     expect(drawings[0]).toMatch(/^11:50 PMHome.*12:10 AM \(next day\)Campus$/)
     expect(drawings[1]).toMatch(/^12:20 AM \(next day\)Home.*12:40 AM \(next day\)Campus$/)
-    const spoken = spokenTrips()
-    expect(spoken[0]).toContain('Leaves Home at 11:50 PM, arrives at Campus at 12:10 AM (next day).')
-    expect(spoken[1]).toContain('Leaves Home at 12:20 AM (next day), arrives at Campus at 12:40 AM (next day).')
+    const trips = spokenTrips()
+    expect(trips[0]).toContain('Leaves Home at 11:50 PM, arrives at Campus at 12:10 AM (next day).')
+    expect(trips[1]).toContain('Leaves Home at 12:20 AM (next day), arrives at Campus at 12:40 AM (next day).')
   })
 
   it('PLN-05: shows the total of the itinerary, as the API calculated it', async () => {
@@ -402,7 +415,7 @@ describe('PLN-06, criterion 1: explain empty results', () => {
     leaveAt('2027-01-04', '22:30')
     submit()
     await headingWithFocus('No direct trips found')
-    expect(screen.getByText(/between 10:30 PM and 1:30 AM \(next day\)/)).toBeTruthy()
+    expect(screen.getByText(/^between 10:30 PM and 1:30 AM \(next day\)/)).toBeTruthy()
     expect(screen.getByText(/a later search won’t find one either/)).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Search three hours later, from 1:30 AM (next day)' }))

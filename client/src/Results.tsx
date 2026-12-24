@@ -1,8 +1,8 @@
 import { type ReactNode, useEffect, useRef } from 'react'
 import type { Itinerary, Leg, Stop } from './api'
-import { formatMoney } from './format'
+import { formatMoney, stopInWords } from './format'
 import type { Search } from './search'
-import { addHours, dayNote, formatDate, formatDuration, formatTime, fromApi, minutesBetween } from './townTime'
+import { type TownTime, addHours, dayNote, formatDate, formatDuration, formatTime, fromApi, minutesBetween } from './townTime'
 
 /** What a search ended with. The number tells two searches apart. */
 export type Outcome = { number: number } & (
@@ -31,7 +31,8 @@ export function Results({ outcome, onSearchLater }: { outcome: Outcome; onSearch
     <Panel
       heading={count === 0 ? 'No direct trips found' : `${count} direct ${count === 1 ? 'trip' : 'trips'} found`}
     >
-      <dl className="journey">
+      <p className="visually-hidden">{searchInWords(search, end)}</p>
+      <dl className="journey" aria-hidden="true">
         <dt>From</dt>
         <dd>
           <StopLabel stop={search.from} />
@@ -97,6 +98,13 @@ function Panel({ heading, children }: { heading: string; children: ReactNode }) 
       {children}
     </section>
   )
+}
+
+/** The search as a sentence, for screen readers. Orca reads the list beside it as "Home description value". */
+function searchInWords(search: Search, end: TownTime): string {
+  const { from, to, when } = search
+  const until = `${formatTime(end.time)}${note(end.date, search)}`
+  return `From ${stopInWords(from)}, to ${stopInWords(to)}. Leaving ${formatDate(when.date)}, between ${formatTime(when.time)} and ${until}.`
 }
 
 /**

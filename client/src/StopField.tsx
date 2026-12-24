@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type Ref, useEffect, useId, useRef, useState } from 'react'
 import { type Stop, fetchStops } from './api'
+import { stopInWords } from './format'
 
 /** What the rider typed, and the stop they picked. Typed text alone is not a stop (PLN-01). */
 export type StopInput = { text: string; stop: Stop | null }
@@ -10,6 +11,7 @@ type Suggestions =
   | { kind: 'failed'; query: string }
 
 const NONE_YET: Suggestions = { kind: 'none-yet' }
+const HINT = 'Type a stop name'
 const SHORTEST_SEARCH = 2
 const TYPING_PAUSE_MS = 150
 
@@ -99,7 +101,8 @@ export function StopField(props: {
   }
 
   const description = value.stop?.description
-  const describedBy = [error && `${id}-error`, description && `${id}-description`].filter(Boolean).join(' ')
+  const hinted = value.text === ''
+  const describedBy = [error && `${id}-error`, hinted && `${id}-hint`, description && `${id}-description`].filter(Boolean).join(' ')
 
   return (
     <div className="field">
@@ -121,7 +124,7 @@ export function StopField(props: {
           autoComplete="off"
           spellCheck={false}
           maxLength={200}
-          placeholder="Type a stop name"
+          placeholder={HINT}
           aria-autocomplete="list"
           aria-expanded={showList}
           aria-controls={showList ? `${id}-list` : undefined}
@@ -155,13 +158,23 @@ export function StopField(props: {
                 onMouseDown={(event) => event.preventDefault()} // Keeps the focus in the input.
                 onClick={() => pick(stop)}
               >
-                <span className="stop-name">{stop.name}</span>
-                {stop.description && <span className="stop-description">{stop.description}</span>}
+                {/* In one line for screen readers, because Orca only reads the first line of an option. */}
+                <span className="visually-hidden">{stopInWords(stop)}</span>
+                <span aria-hidden="true">
+                  <span className="stop-name">{stop.name}</span>
+                  {stop.description && <span className="stop-description">{stop.description}</span>}
+                </span>
               </li>
             ))}
           </ul>
         )}
       </div>
+      {hinted && (
+        // Orca doesn't read the placeholder of a combobox. Hidden, so that it is only read with its field.
+        <p hidden id={`${id}-hint`}>
+          {HINT}
+        </p>
+      )}
       {description && (
         <p className="stop-description" id={`${id}-description`}>
           {description}
