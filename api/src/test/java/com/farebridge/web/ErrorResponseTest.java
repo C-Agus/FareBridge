@@ -109,7 +109,7 @@ class ErrorResponseTest extends ApiTest {
 
     /** NFR-09: /error is Spring's own error page, which must not answer in another format. */
     @ParameterizedTest
-    @ValueSource(strings = {"/api/nothing", "/api/stops/1", "/error"})
+    @ValueSource(strings = {"/api/nothing", "/api/stops/1", "/api/health/db", "/error"})
     void anUnknownAddress(String path) {
         assertError(get(path), 404, "NOT_FOUND", "There is nothing at this address");
     }
@@ -122,6 +122,21 @@ class ErrorResponseTest extends ApiTest {
                 404,
                 "NOT_FOUND",
                 "There is nothing at this address");
+        assertError(
+                send("GET", "/api/stops?name=m", "Accept", "text/html"),
+                400,
+                "BAD_REQUEST",
+                "Type at least 2 characters of the stop's name");
+    }
+
+    /** NFR-09: Tomcat refuses TRACE before Spring sees it. */
+    @Test
+    void anErrorOutsideSpringKeepsItsStatus() {
+        assertError(
+                send("TRACE", "/api/stops"),
+                405,
+                "METHOD_NOT_ALLOWED",
+                "This address doesn't support that HTTP method");
     }
 
     /** NFR-09: refused by Spring before it reaches our code. */

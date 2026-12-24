@@ -93,6 +93,8 @@ class NetworkConstraintsTest extends NetworkTest {
     @CsvSource(quoteCharacter = '"', value = {
         "'A', NULL,           stops_name_and_description_key",
         "'A', 'By the river', stops_name_and_description_key",
+        "\"repeat('x', 201)\", NULL, stops_name_length",
+        "'A', \"repeat('x', 201)\", stops_description_length",
         "'A', '',             stops_description_trimmed",
         "'A', E' \\t',        stops_description_trimmed",
         "'A', 'By the river ', stops_description_trimmed"

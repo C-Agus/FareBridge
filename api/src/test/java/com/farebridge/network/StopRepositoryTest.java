@@ -141,6 +141,20 @@ class StopRepositoryTest extends NetworkTest {
                         .containsExactly("A stop's description can't contain a NUL character"));
     }
 
+    /** NET-02: up to 200 characters each, and spaces around a description don't count. */
+    @Test
+    void limitsTheLengthOfNamesAndDescriptions() {
+        String longest = "\uD83D\uDE8C".repeat(200);
+        stops.save(new NewStop(longest, " " + longest + " ", 0, 0));
+
+        assertThatExceptionOfType(ValidationException.class)
+                .isThrownBy(() -> stops.save(new NewStop(longest + "x", longest + "x", 0, 0)))
+                .satisfies(e -> assertThat(e.problems())
+                        .containsExactly(
+                                "A stop's name can't be longer than 200 characters",
+                                "A stop's description can't be longer than 200 characters"));
+    }
+
     /** NET-02, criterion 1: a route's stops come with their descriptions. */
     @Test
     void aRoutesStopsHaveTheirDescriptions() {

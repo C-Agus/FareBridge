@@ -12,6 +12,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class StopRepository {
 
+    /** The database has the same limit, in stops_name_length and stops_description_length. */
+    private static final int LONGEST_TEXT = 200;
+
     private final JdbcClient jdbc;
 
     StopRepository(JdbcClient jdbc) {
@@ -89,6 +92,12 @@ public class StopRepository {
         if (stop.description() != null && stop.description().indexOf('\0') >= 0) {
             problems.add("A stop's description can't contain a NUL character");
         }
+        if (isTooLong(stop.name())) {
+            problems.add("A stop's name can't be longer than " + LONGEST_TEXT + " characters");
+        }
+        if (isTooLong(trimToNull(stop.description()))) {
+            problems.add("A stop's description can't be longer than " + LONGEST_TEXT + " characters");
+        }
         if (!isWithin(stop.latitude(), 90)) {
             problems.add("Latitude must be between -90 and 90, but was " + stop.latitude());
         }
@@ -96,6 +105,11 @@ public class StopRepository {
             problems.add("Longitude must be between -180 and 180, but was " + stop.longitude());
         }
         ValidationException.throwIfAny(problems);
+    }
+
+    /** Counts characters as PostgreSQL does, so an emoji is one. */
+    private static boolean isTooLong(String text) {
+        return text != null && text.codePointCount(0, text.length()) > LONGEST_TEXT;
     }
 
     /** False for NaN too, because every comparison with NaN is false. */

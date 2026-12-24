@@ -87,7 +87,7 @@ Riverside 6.
 
 The date and time are local to the town, and the search covers the three hours from then. An itinerary is a
 list of legs with the fare of each and a total. Money is in whole cents: `{"cents":200,"currency":"USD"}` is
-$2.00. Every error the API returns has the same two fields, a `code` and a `message`.
+$2.00. Errors have two fields, a `code` and a `message`.
 
 ### Tests
 

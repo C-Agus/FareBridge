@@ -245,6 +245,14 @@ class ItineraryEndpointTest extends ApiTest {
         assertThat(rides(a, b, MONDAY_4, time)).containsExactly(ride);
     }
 
+    /** PLN-03: also when midnight falls between the two times around. */
+    @Test
+    void aLoopThatCrossesMidnightIsListedOnce() {
+        trip(route(bus, a, b, a, b), EVERY_DAY, 1420, 1430, 1445, 1455);
+
+        assertThat(rides(a, b, MONDAY_4, "23:30")).containsExactly("23:40-23:50");
+    }
+
     /** PLN-03: A is passed twice before C. Boarding at the second one saves the rider a round trip. */
     @Test
     void aLoopIsBoardedAsLateAsPossible() {

@@ -338,7 +338,9 @@ descriptions (NET-02) and errors (NFR-09). The first seven points are the owner'
   1440. **Why:** yesterday's trips, tomorrow's and trips of more than a day need no special case.
 - **PostgreSQL decides whether two stops are too alike.** A unique constraint covers name and description, and treats
   two missing descriptions as equal. A description never has spaces at its ends. **Why:** two saves at the same moment
-  can't both pass. **Cost:** capitals count as a difference, so "Main St" and "main st" can both exist.
+  can't both pass. **Cost:** capitals count as a difference, so "Main St" and "main st" can both exist. Names and
+  descriptions are limited to 200 characters, because the index can't hold very long text. The migration stops if an
+  existing database already has two stops with one name; the demo town has none.
 - **An error is a `code` and a `message`.** Bad input is status 400, also for an unknown stop, so 404 always means that
-  the address itself is wrong. **Cost:** Tomcat refuses a request that isn't valid HTTP, such as a raw `|` in the
-  address, before our code sees it. It answers with a plain HTML page, without details.
+  the address itself is wrong. **Cost:** Tomcat itself refuses some addresses before our code sees them, such as one
+  with a raw `|`, an encoded slash (`%2F`) or thousands of characters. It answers with a plain HTML page, without details.
