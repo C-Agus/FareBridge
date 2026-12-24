@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { TripSearch } from './TripSearch'
 import { type ApiHealth, fetchApiHealth } from './health'
 
 export function App() {
@@ -9,10 +10,17 @@ export function App() {
   }, [])
 
   return (
-    <main>
-      <h1>FareBridge</h1>
-      <p role="status">{describe(health)}</p>
-    </main>
+    <>
+      <header>
+        <h1>FareBridge</h1>
+      </header>
+      <main>
+        <TripSearch />
+      </main>
+      <footer>
+        <p role="status">{describe(health)}</p>
+      </footer>
+    </>
   )
 }
 

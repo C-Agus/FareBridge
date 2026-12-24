@@ -1,0 +1,452 @@
+/*
+ * Looks like a bus stop: a yellow sign with the question, and the answers as strips from a route map.
+ * Overpass comes from the typeface of American road signs.
+ */
+:root {
+  --sign: #ffc61a;
+  --ink: #14213d;
+  --ink-soft: #46526b;
+  --paper: #ffffff;
+  --ground: #e9eef4;
+  --rule: #b9c4d3;
+  --error: #99101f;
+  --line: #14655f;
+
+  font-family: 'Overpass Variable', system-ui, sans-serif;
+  font-size: 100%;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--ground);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+main {
+  flex: 1;
+}
+
+h1,
+h2,
+p,
+dl,
+dd,
+ol,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+/* Stop and operator names can be 200 characters without a space. */
+h2,
+p,
+dd,
+li,
+button {
+  overflow-wrap: anywhere;
+}
+
+/* The second one covers the picker button inside a date or time field, which has the focus of its own. */
+:focus-visible,
+.field input:focus-within {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+header {
+  padding: 0.875rem 1.25rem 0.75rem;
+  color: var(--paper);
+  background: var(--ink);
+}
+
+h1 {
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+footer {
+  padding: 0.75rem 1.25rem;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+
+/* The form */
+
+.search {
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+  padding: 1.5rem 1.25rem 1rem;
+  background: var(--sign);
+}
+
+.search h2 {
+  font-size: 2.75rem;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.field {
+  min-width: 0;
+}
+
+.field > label,
+legend {
+  display: block;
+  padding: 0;
+  margin-bottom: 0.25rem;
+  font-weight: 700;
+}
+
+.field-error {
+  margin-bottom: 0.375rem;
+  font-weight: 700;
+  color: var(--error);
+}
+
+.field-status:not(:empty) {
+  margin-top: 0.375rem;
+  font-weight: 600;
+}
+
+.combobox {
+  position: relative;
+}
+
+.field input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  font-size: 1.125rem;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+}
+
+/* Smaller, so that a date fits beside its picker button on a narrow phone. */
+.field input[type='date'],
+.field input[type='time'] {
+  padding-right: 0.5rem;
+  font-size: 1rem;
+}
+
+.field input::-webkit-calendar-picker-indicator {
+  margin-left: 0;
+  outline-offset: 0;
+}
+
+.field input::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
+.field input[aria-invalid='true'] {
+  border-color: var(--error);
+  box-shadow: inset 0 0 0 1px var(--error);
+}
+
+.suggestions {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  max-height: 20rem;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+}
+
+.suggestions li {
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+}
+
+.suggestions li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.suggestions li:hover {
+  background: var(--ground);
+}
+
+.suggestions li[aria-selected='true'] {
+  color: var(--paper);
+  background: var(--ink);
+}
+
+.stop-name {
+  display: block;
+  font-weight: 700;
+}
+
+.stop-description {
+  display: block;
+  font-size: 0.9375rem;
+}
+
+.field > .stop-description {
+  margin-top: 0.375rem;
+}
+
+fieldset {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+
+.choice {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.choice input {
+  width: 1.375rem;
+  height: 1.375rem;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.date-and-time {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+  margin-top: 0.5rem;
+}
+
+button {
+  min-height: 3rem;
+  padding: 0.625rem 1.25rem;
+  font: inherit;
+  font-weight: 800;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.primary {
+  width: 100%;
+  font-size: 1.125rem;
+  color: var(--paper);
+  background: var(--ink);
+}
+
+.primary:hover {
+  background: #263a66;
+}
+
+.secondary {
+  margin-top: 1rem;
+  color: var(--ink);
+  text-align: left;
+  background: var(--paper);
+}
+
+.unbroken {
+  white-space: nowrap;
+}
+
+.secondary:hover {
+  background: var(--sign);
+}
+
+/* The results */
+
+.results {
+  max-width: 44rem;
+  padding: 1.5rem 1.25rem;
+}
+
+.results h2 {
+  font-size: 1.625rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.hint {
+  max-width: 24rem;
+  color: var(--ink-soft);
+}
+
+.journey {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem 1rem;
+  margin: 1rem 0 1.25rem;
+}
+
+.journey dt {
+  color: var(--ink-soft);
+}
+
+.journey dd {
+  min-width: 0;
+}
+
+.itineraries {
+  list-style: none;
+  background: var(--paper);
+  border-top: 4px solid var(--ink);
+}
+
+.itinerary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 1rem;
+}
+
+.itinerary + .itinerary {
+  border-top: 1px solid var(--rule);
+}
+
+.fare {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+/* Two columns, with the line of the route on the border between them. */
+.call,
+.ride {
+  display: grid;
+  grid-template-columns: 5.25rem minmax(0, 1fr);
+}
+
+.call-time,
+.duration {
+  padding-right: 0.875rem;
+  text-align: right;
+}
+
+.call-time,
+.call-stop {
+  font-weight: 700;
+}
+
+.call-stop,
+.operator {
+  position: relative;
+  padding-left: 1.125rem;
+}
+
+.day-note {
+  display: block;
+  font-size: 0.875rem;
+}
+
+.ride {
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
+}
+
+.duration,
+.operator {
+  padding-top: 0.375rem;
+  padding-bottom: 0.375rem;
+}
+
+/* The line runs behind the stops and joins their circles. */
+.operator::before {
+  position: absolute;
+  top: -0.75rem;
+  bottom: -0.75rem;
+  left: -3px;
+  width: 6px;
+  content: '';
+  background: var(--line);
+}
+
+.call-stop::before {
+  position: absolute;
+  z-index: 1;
+  top: 0.2rem;
+  left: -0.5rem;
+  width: 1rem;
+  height: 1rem;
+  content: '';
+  background: var(--paper);
+  border: 4px solid var(--line);
+  border-radius: 50%;
+}
+
+.operator-name {
+  margin-right: 0.25rem;
+}
+
+.mode {
+  display: inline-block;
+  padding: 0.125rem 0.5rem 0;
+  font-weight: 700;
+  color: var(--paper);
+  background: var(--line);
+  border-radius: 3px;
+}
+
+@media (min-width: 56rem) {
+  .trip-search {
+    display: grid;
+    grid-template-columns: 24rem minmax(0, 1fr);
+    min-height: 100%;
+  }
+
+  main {
+    display: grid;
+  }
+
+  .search {
+    padding: 2.5rem 2rem;
+  }
+
+  .results {
+    padding: 2.5rem 3rem;
+  }
+
+  header,
+  footer {
+    padding-right: 2rem;
+    padding-left: 2rem;
+  }
+}

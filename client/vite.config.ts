@@ -3,9 +3,8 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [react()],
-  server: {
-    // Same paths as nginx.conf, so the client always calls /api on its own origin (no CORS).
-    proxy: { '/api': 'http://localhost:8080' },
-  },
-  test: { environment: 'jsdom' },
+  // Same paths as nginx.conf, so the client always calls /api on its own origin (no CORS).
+  server: { proxy: { '/api': 'http://localhost:8080' } },
+  // The tests in browser/ need a real browser and run with Playwright.
+  test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'] },
 })
