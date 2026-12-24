@@ -279,8 +279,9 @@ requirements:
     acceptance:
       - Given the search form, when origin and destination are the same stop, then the search is not submitted and an inline message explains why.
       - Given the search form, when origin or destination is empty, then the field is marked as required.
-      - Given a valid search for today or a future date, when it is submitted, then the request contains both stop IDs, the date and the time; for "leave now", these are the current date and time.
-      - Given the search form, when the chosen date is in the past, or is today with a time that has passed, then the search is not submitted and an inline message explains why.
+      - Given a valid search for today or a future date, when it is submitted, then the request contains both stop IDs, the date and the time; for "leave now", these are the current date and time in the town.
+      - Given the search form, when the chosen date is in the past, or is today with a time that has passed, in the town's time zone, then the search is not submitted and an inline message explains why.
+      - Given a stop with a description, when it is offered or shown as the origin or destination, then its description is shown with its name.
 
   - id: PLN-02
     title: Find stops by name
@@ -293,12 +294,13 @@ requirements:
     layers: [UI, API, DB]
     size: S
     statement: >
-      As a rider, I want stop suggestions as I type a stop name, so that I don't have to know exact
-      stop names.
+      As a rider, I want stop suggestions as I type a stop name, each with its description if it has one,
+      so that I don't have to know exact stop names and can tell apart stops with the same name.
     depends_on: [NET-02, PLN-01]
     acceptance:
       - Given seeded stops, when the rider types at least two characters, then up to ten matching stops are suggested, case-insensitively.
       - Given no stop matches, when the rider types, then "No matching stops" is shown.
+      - Given two stops with the same name, when both are suggested, then each suggestion shows its stop's description, if it has one.
 
   - id: PLN-03
     title: Return single-operator itineraries

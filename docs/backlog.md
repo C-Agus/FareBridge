@@ -296,14 +296,15 @@ As a rider, I want to enter an origin, a destination and either "leave now" or a
 
 1. Given the search form, when origin and destination are the same stop, then the search is not submitted and an inline message explains why.
 2. Given the search form, when origin or destination is empty, then the field is marked as required.
-3. Given a valid search for today or a future date, when it is submitted, then the request contains both stop IDs, the date and the time; for "leave now", these are the current date and time.
-4. Given the search form, when the chosen date is in the past, or is today with a time that has passed, then the search is not submitted and an inline message explains why.
+3. Given a valid search for today or a future date, when it is submitted, then the request contains both stop IDs, the date and the time; for "leave now", these are the current date and time in the town.
+4. Given the search form, when the chosen date is in the past, or is today with a time that has passed, in the town's time zone, then the search is not submitted and an inline message explains why.
+5. Given a stop with a description, when it is offered or shown as the origin or destination, then its description is shown with its name.
 
 <a id="pln-02"></a>
 
 ### PLN-02 · Find stops by name
 
-As a rider, I want stop suggestions as I type a stop name, so that I don't have to know exact stop names.
+As a rider, I want stop suggestions as I type a stop name, each with its description if it has one, so that I don't have to know exact stop names and can tell apart stops with the same name.
 
 | Type | Priority | Slice | Epic | Actor | Source | Layers | Size |
 |---|---|---|---|---|---|---|---|
@@ -316,6 +317,7 @@ As a rider, I want stop suggestions as I type a stop name, so that I don't have 
 
 1. Given seeded stops, when the rider types at least two characters, then up to ten matching stops are suggested, case-insensitively.
 2. Given no stop matches, when the rider types, then "No matching stops" is shown.
+3. Given two stops with the same name, when both are suggested, then each suggestion shows its stop's description, if it has one.
 
 <a id="pln-03"></a>
 

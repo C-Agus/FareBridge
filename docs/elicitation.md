@@ -170,7 +170,7 @@ These track how requirements change over time. Pass 1 is the baseline.
 | 2 | 2026-12-21 | 0 | 16 re-sliced (S2 → S2a/S2b/S2c); no change to their text, priority or dependencies | 59 |
 | 3 | 2026-12-22 | 0 | 1 changed (NET-03: a route has one mode, and can't repeat a stop twice in a row) | 59 |
 | 4 | 2026-12-22 | 0 | 1 changed (NET-04: one time per stop, and trips may run past midnight) | 59 |
-| 5 | 2026-12-23 | 1 (PLN-09: vehicle accessibility information) | 2 changed (NET-02: optional stop description; PLN-01: search today or a future date) | 60 |
+| 5 | 2026-12-23 | 1 (PLN-09: vehicle accessibility information) | 3 changed (NET-02: optional stop description; PLN-01: search today or a future date, and show the description; PLN-02: show the description) | 60 |
 
 Pass 2 also retired constraint C3 and added goal G1. Neither is a backlog requirement, so they
 aren't counted above. The reasons are in [decisions.md](decisions.md): D9 for pass 2, D13 for pass 3,
