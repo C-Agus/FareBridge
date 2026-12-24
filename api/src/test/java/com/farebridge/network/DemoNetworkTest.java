@@ -134,6 +134,17 @@ class DemoNetworkTest extends NetworkTest {
         }
     }
 
+    /** NET-02 and NET-06: every demo stop has a description, and no two share one. */
+    @Test
+    void everyStopHasADescription() {
+        load();
+
+        assertThat(jdbc.sql("SELECT description FROM stops").query(String.class).list())
+                .hasSize(6)
+                .doesNotContainNull()
+                .doesNotHaveDuplicates();
+    }
+
     /** NET-06: one operator per mode, each with an address that can't be real. */
     @Test
     void eachOperatorRunsADifferentMode() {

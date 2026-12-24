@@ -88,6 +88,22 @@ class NetworkConstraintsTest extends NetworkTest {
                 rejectedBy);
     }
 
+    /** NET-02, criteria 5 and 6. Stop A has no description, and stop A by the river has one. */
+    @ParameterizedTest
+    @CsvSource(quoteCharacter = '"', value = {
+        "'A', NULL,           stops_name_and_description_key",
+        "'A', 'By the river', stops_name_and_description_key",
+        "'A', '',             stops_description_trimmed",
+        "'A', E' \\t',        stops_description_trimmed",
+        "'A', 'By the river ', stops_description_trimmed"
+    })
+    void rejectsBadStopDescriptions(String name, String description, String rejectedBy) {
+        String insert = "INSERT INTO stops (name, description, latitude, longitude) VALUES (%s, %s, 0, 0)";
+        run(insert.formatted("'A'", "'By the river'"));
+
+        assertRejected(insert.formatted(name, description), rejectedBy);
+    }
+
     /** NET-03, criterion 3: VAN is a real mode, but another operator's. */
     @ParameterizedTest
     @CsvSource(quoteCharacter = '"', value = {

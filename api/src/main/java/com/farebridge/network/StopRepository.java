@@ -18,20 +18,27 @@ public class StopRepository {
         this.jdbc = jdbc;
     }
 
+    /** Saves the stop, unless another one has the same name and the same description, or neither has one. */
     public Stop save(NewStop stop) {
         validate(stop);
+        String description = trimToNull(stop.description());
+        // The database decides whether the name is taken, so two saves at the same moment can't both succeed.
         return jdbc.sql("""
-                        INSERT INTO stops (name, latitude, longitude) VALUES (:name, :latitude, :longitude)
-                        RETURNING id, name, latitude, longitude""")
+                        INSERT INTO stops (name, description, latitude, longitude)
+                        VALUES (:name, :description, :latitude, :longitude)
+                        ON CONFLICT ON CONSTRAINT stops_name_and_description_key DO NOTHING
+                        RETURNING id, name, description, latitude, longitude""")
                 .param("name", stop.name())
+                .param("description", description)
                 .param("latitude", stop.latitude())
                 .param("longitude", stop.longitude())
                 .query(StopRepository::toStop)
-                .single();
+                .optional()
+                .orElseThrow(() -> new ValidationException(List.of(alreadyTaken(stop.name(), description))));
     }
 
     public Optional<Stop> findById(long id) {
-        return jdbc.sql("SELECT id, name, latitude, longitude FROM stops WHERE id = :id")
+        return jdbc.sql("SELECT id, name, description, latitude, longitude FROM stops WHERE id = :id")
                 .param("id", id)
                 .query(StopRepository::toStop)
                 .optional();
@@ -39,12 +46,29 @@ public class StopRepository {
 
     static Stop toStop(ResultSet row, int rowNumber) throws SQLException {
         return new Stop(
-                row.getLong("id"), row.getString("name"), row.getDouble("latitude"), row.getDouble("longitude"));
+                row.getLong("id"),
+                row.getString("name"),
+                row.getString("description"),
+                row.getDouble("latitude"),
+                row.getDouble("longitude"));
+    }
+
+    private static String trimToNull(String description) {
+        return description == null || description.isBlank() ? null : description.strip();
+    }
+
+    private static String alreadyTaken(String name, String description) {
+        return description == null
+                ? "There is already a stop named " + name + " without a description, so this one needs one"
+                : "There is already a stop named " + name + " with the description " + description;
     }
 
     private static void validate(NewStop stop) {
         List<String> problems = new ArrayList<>();
         NameRule.check("A stop", stop.name(), problems);
+        if (stop.description() != null && stop.description().indexOf('\0') >= 0) {
+            problems.add("A stop's description can't contain a NUL character");
+        }
         if (!isWithin(stop.latitude(), 90)) {
             problems.add("Latitude must be between -90 and 90, but was " + stop.latitude());
         }

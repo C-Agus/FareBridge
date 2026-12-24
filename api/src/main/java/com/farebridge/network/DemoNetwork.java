@@ -87,12 +87,12 @@ class DemoNetwork implements ApplicationRunner {
     }
 
     private void load() {
-        long home = stop("Home", 30.4400, -84.3200);
-        long transferStop = stop("Transfer Stop", 30.4400, -84.2800);
-        long campus = stop("Campus", 30.4400, -84.2500);
-        long library = stop("Library", 30.4550, -84.2750);
-        long clinic = stop("Clinic", 30.4700, -84.2700);
-        long riverside = stop("Riverside", 30.4550, -84.2550);
+        long home = stop("Home", "Maple Street, residential side", 30.4400, -84.3200);
+        long transferStop = stop("Transfer Stop", "Central Square, shared bay", 30.4400, -84.2800);
+        long campus = stop("Campus", "College Avenue, main gate", 30.4400, -84.2500);
+        long library = stop("Library", "Elm Street, main entrance", 30.4550, -84.2750);
+        long clinic = stop("Clinic", "Hill Road, front entrance", 30.4700, -84.2700);
+        long riverside = stop("Riverside", "River Road, by the footbridge", 30.4550, -84.2550);
 
         // Home and Clinic are the demo endpoints. Never let one operator serve both: the demo needs a transfer.
         long bus = operator("Willowbend Bus", BUS, "info@willowbend-bus.example", 200);
@@ -126,8 +126,8 @@ class DemoNetwork implements ApplicationRunner {
         schedule(vanBack, WEEKENDS, "08:10", "20:10", 120, 0, 10, 20);
     }
 
-    private long stop(String name, double latitude, double longitude) {
-        return stops.save(new NewStop(name, latitude, longitude)).id();
+    private long stop(String name, String description, double latitude, double longitude) {
+        return stops.save(new NewStop(name, description, latitude, longitude)).id();
     }
 
     private long operator(String name, TransportMode mode, String contactEmail, long fareInCents) {
