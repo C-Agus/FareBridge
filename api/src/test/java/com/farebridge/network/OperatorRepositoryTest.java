@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.farebridge.validation.ValidationException;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Set;

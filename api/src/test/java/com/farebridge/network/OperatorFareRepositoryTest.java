@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 import com.farebridge.money.Money;
+import com.farebridge.validation.ValidationException;
 import java.time.LocalDate;
 import java.util.Currency;
 import java.util.Set;

@@ -1,5 +1,6 @@
 package com.farebridge.network;
 
+import com.farebridge.validation.ValidationException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;

@@ -482,3 +482,40 @@ the app does. This is how, and the rule for clock changes that D21 left open:
   every second one ends in a space that isn't read. As a description added after the rider leaves, the error was read on
   each part of the date: month, day, year and picker. **Cost:** two patterns, and code that
   counts announcements. Only Orca was tested.
+
+## D23 — Accounts: server sessions, Argon2id, closed by default
+
+*2026-12-25.* **Decided** by the owner from a plan for slice S2a, for NFR-01, ACC-01 to ACC-03, NFR-02 and NFR-12. Later parts
+of the slice add the guess limit, the session limits, the screens and HTTPS:
+
+- **Sessions live on the server, in PostgreSQL, through Spring Session.** The browser only holds a random ID, in a cookie that
+  scripts can't read. **Why:** signing out has to end a session at once (ACC-02), and staff sessions have to end after 30
+  unused minutes (NFR-11). A self-contained token stays valid until it expires, unless the server keeps a list of cancelled
+  ones, which is a session table again. **Cost:** a query per request that needs the user, and session IDs are stored as they
+  are, so a leaked database would expose live sessions. A session table of our own could hash them, but it would be security
+  code of our own to maintain.
+- **A session holds only the ID of the account.** The account and its role are read for each request. **Why:** a changed role
+  or a deleted account counts at once, and no copy can be out of date.
+- **Signing in always starts a new session.** **Why:** otherwise someone could plant a session ID in a browser beforehand and
+  share the session afterwards.
+- **Passwords are hashed with Argon2id**, with the minimum settings that
+  [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) recommends: 19 MiB of memory, 2
+  passes and 1 thread. **Why:** the memory makes guessing on graphics cards expensive, and bcrypt, the alternative, usually
+  reads only 72 bytes. A `CHECK` on the table refuses anything that isn't such a hash. **Cost:** another library, Bouncy
+  Castle, and 19 MiB for each sign-in in progress.
+- **Passwords have 12 to 128 characters, and no other rule.** The backlog sets the 12.
+- **An account has one role, in a column.** **Why:** nothing in the backlog needs two. Registering only creates riders.
+- **Everything is closed unless it is on a short public list** (NFR-02). `/api/operator/**` and `/api/admin/**` are reserved
+  for their roles, before S4 fills them. **Why:** a forgotten endpoint fails safely. **Cost:** a guest now gets a 401 for an
+  address that doesn't exist, where it was a 404. That also hides which addresses exist.
+- **Forged requests are refused with Spring Security's protection for single-page apps** (NFR-12): a request that changes data
+  must repeat the value of a cookie in a header, which another website can't read. It covers signing in and registering too.
+  The session cookie is also `SameSite=Lax`. **Why:** OWASP recommends
+  [the framework's own protection](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html),
+  with `SameSite` only as a second layer. **Cost:** it depends on no `GET` endpoint ever changing data, which no test can check.
+
+**Known limit:** registering with a taken address is refused, so anyone can find out whether an address has an account. The
+message says nothing else. Hiding it needs a confirmation by email, and then a rider couldn't be signed in right after
+registering, as ACC-01 asks. The owner accepted this for now, to look at again with password reset (ACC-05), which needs email too.
+
+**Open for S4:** nothing creates the first platform admin yet. ADM-01 needs one.

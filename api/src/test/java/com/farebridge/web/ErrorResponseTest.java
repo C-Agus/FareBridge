@@ -3,6 +3,7 @@ package com.farebridge.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.farebridge.ApiTest;
+import com.farebridge.accounts.Role;
 import java.net.http.HttpResponse;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -78,7 +79,7 @@ class ErrorResponseTest extends ApiTest {
                 .startsWith("HTTP/1.1 400")
                 .contains("{\"code\":\"BAD_REQUEST\",\"message\":\"The request isn't valid\"}");
         assertError(
-                send("POST", "/api/stops", "Content-Type", "multipart/form-data"),
+                signedIn(Role.RIDER).send("POST", "/api/stops", null, "Content-Type", "multipart/form-data"),
                 400,
                 "BAD_REQUEST",
                 "The request isn't valid");
@@ -113,17 +114,21 @@ class ErrorResponseTest extends ApiTest {
     @ParameterizedTest
     @ValueSource(strings = {"/api/nothing", "/api/stops/1", "/api/health/db", "/error"})
     void anUnknownAddress(String path) {
-        assertError(get(path), 404, "NOT_FOUND", "There is nothing at this address");
+        assertError(signedIn(Role.RIDER).get(path), 404, "NOT_FOUND", "There is nothing at this address");
+        // A guest isn't told whether there is something at an address that isn't public (NFR-02).
+        assertError(get(path), 401, "NOT_SIGNED_IN", "Sign in to continue");
     }
 
     /** NFR-09: a browser that opens an address asks for HTML. */
     @Test
     void errorsAreJsonWhateverTheClientAskedFor() {
         assertError(
-                send("GET", "/api/nothing", "Accept", "text/html"),
+                signedIn(Role.RIDER).send("GET", "/api/nothing", null, "Accept", "text/html"),
                 404,
                 "NOT_FOUND",
                 "There is nothing at this address");
+        assertError(
+                send("GET", "/api/nothing", "Accept", "text/html"), 401, "NOT_SIGNED_IN", "Sign in to continue");
         assertError(
                 send("GET", "/api/stops?name=m", "Accept", "text/html"),
                 400,
@@ -144,7 +149,7 @@ class ErrorResponseTest extends ApiTest {
     /** NFR-09: refused by Spring before it reaches our code. */
     @Test
     void theWrongMethod() {
-        HttpResponse<String> response = send("POST", "/api/stops?name=main");
+        HttpResponse<String> response = signedIn(Role.RIDER).send("POST", "/api/stops?name=main", null);
 
         assertError(response, 405, "METHOD_NOT_ALLOWED", "This address doesn't support that HTTP method");
         assertThat(response.headers().firstValue("Allow")).contains("GET");

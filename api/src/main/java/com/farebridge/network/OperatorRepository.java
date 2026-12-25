@@ -1,11 +1,13 @@
 package com.farebridge.network;
 
+import com.farebridge.validation.EmailRule;
+import com.farebridge.validation.NameRule;
+import com.farebridge.validation.ValidationException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,9 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 /** Stores transit operators and their modes (NET-01). */
 @Repository
 public class OperatorRepository {
-
-    /** Only the basic shape: something, an @, something. NUL is excluded because PostgreSQL can't store it. */
-    private static final Pattern EMAIL = Pattern.compile("[^@\\s\\x00]+@[^@\\s\\x00]+");
 
     private final JdbcClient jdbc;
 
@@ -69,7 +68,7 @@ public class OperatorRepository {
         }
         if (operator.contactEmail() == null || operator.contactEmail().isBlank()) {
             problems.add("An operator needs a contact email");
-        } else if (!EMAIL.matcher(operator.contactEmail()).matches()) {
+        } else if (!EmailRule.looksLikeAnEmail(operator.contactEmail())) {
             problems.add("The contact email must look like info@example.com");
         }
         ValidationException.throwIfAny(problems);

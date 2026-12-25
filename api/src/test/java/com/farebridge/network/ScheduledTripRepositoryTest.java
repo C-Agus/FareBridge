@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.farebridge.validation.ValidationException;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.Arrays;

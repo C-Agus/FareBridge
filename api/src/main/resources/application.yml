@@ -12,6 +12,10 @@ spring:
   flyway:
     # Fail on a misnamed script instead of silently skipping it.
     validate-migration-naming: true
+  session:
+    jdbc:
+      # Flyway creates the session tables (V10), so that every table has the same history (D11).
+      initialize-schema: never
 
 # Spring Boot's built-in health endpoint, served at /api/health. It checks the database too.
 # Only "health" is exposed, and only its status, so it reveals nothing about the internals.

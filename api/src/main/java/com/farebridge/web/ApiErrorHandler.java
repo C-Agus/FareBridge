@@ -1,5 +1,6 @@
 package com.farebridge.web;
 
+import com.farebridge.validation.ValidationException;
 import org.apache.tomcat.util.http.InvalidParameterException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,9 +28,15 @@ class ApiErrorHandler extends ResponseEntityExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(ApiErrorHandler.class);
 
     @ExceptionHandler
-    ResponseEntity<Object> handleBadRequest(BadRequestException e, WebRequest request) {
-        return handleExceptionInternal(
-                e, new ApiError(e.code(), e.getMessage()), new HttpHeaders(), HttpStatus.BAD_REQUEST, request);
+    ResponseEntity<Object> handleRefused(RequestRefusedException e, WebRequest request) {
+        return handleExceptionInternal(e, new ApiError(e.code(), e.getMessage()), new HttpHeaders(), e.status(), request);
+    }
+
+    /** Input that breaks a rule, so nothing was saved. The message lists every problem. */
+    @ExceptionHandler
+    ResponseEntity<Object> handleInvalid(ValidationException e, WebRequest request) {
+        ApiError error = new ApiError("VALIDATION_FAILED", e.getMessage());
+        return handleExceptionInternal(e, error, new HttpHeaders(), HttpStatus.BAD_REQUEST, request);
     }
 
     /** A request that Tomcat or Spring can't decode, such as a broken %-code. The client's mistake, not ours. */
