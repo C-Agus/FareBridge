@@ -16,7 +16,12 @@ export function SearchForm(props: {
   onSubmit: () => void
 }) {
   const { form, errors, today, searching, fieldRef, onChange, onSubmit } = props
-  const [attempt, setAttempt] = useState(0)
+  // How often each error was announced. Sending the form can also move the focus to a field, and that must count once:
+  // both set the same number, because neither uses the updated one.
+  const [dateCount, setDateCount] = useState(0)
+  const [timeCount, setTimeCount] = useState(0)
+  const announceDate = () => setDateCount(dateCount + 1)
+  const announceTime = () => setTimeCount(timeCount + 1)
 
   return (
     <form
@@ -25,7 +30,8 @@ export function SearchForm(props: {
       noValidate // Our own messages, next to each field.
       onSubmit={(event) => {
         event.preventDefault()
-        setAttempt((current) => current + 1)
+        announceDate()
+        announceTime()
         onSubmit()
       }}
     >
@@ -61,8 +67,8 @@ export function SearchForm(props: {
             Leave at
           </label>
         </div>
-        <WhenError id="leave-date-error" error={errors.date} attempt={attempt} />
-        <WhenError id="leave-time-error" error={errors.time} attempt={attempt} />
+        <WhenError id="leave-date-error" error={errors.date} count={dateCount} />
+        <WhenError id="leave-time-error" error={errors.time} count={timeCount} />
         {form.leave === 'at' && (
           <div className="date-and-time">
             <WhenField
@@ -73,6 +79,7 @@ export function SearchForm(props: {
               max="9999-12-31"
               invalid={errors.date !== undefined}
               inputRef={fieldRef('date')}
+              onFocus={announceDate}
               onChange={(date) => onChange({ date })}
             />
             <WhenField
@@ -81,6 +88,7 @@ export function SearchForm(props: {
               value={form.time}
               invalid={errors.time !== undefined}
               inputRef={fieldRef('time')}
+              onFocus={announceTime}
               onChange={(time) => onChange({ time })}
             />
           </div>
@@ -108,14 +116,14 @@ function Searching() {
  * The error of the date or time: a live region that is always on the page, which Orca reads once. It reads the label or
  * description of a date field twice, because the browser puts another field inside it, for the month (D22).
  */
-function WhenError({ id, error, attempt }: { id: string; error: string | undefined; attempt: number }) {
-  // Orca ignores an announcement with the same text as the last one, so a repeated mistake would be silent. Every second
-  // attempt ends in a space that is neither seen nor read.
-  const text = attempt % 2 === 0 ? error : `${error}\u00a0`
+function WhenError({ id, error, count }: { id: string; error: string | undefined; count: number }) {
+  // Orca ignores an announcement with the same text as the last one, so a repeated error would be silent. Every second
+  // one ends in a space that is neither seen nor read.
+  const text = count % 2 === 0 ? error : `${error}\u00a0`
   return (
     <div id={id} aria-live="polite">
       {error && (
-        <p key={attempt} className="field-error">
+        <p key={count} className="field-error">
           {text}
         </p>
       )}
@@ -131,9 +139,11 @@ function WhenField(props: {
   max?: string
   invalid: boolean
   inputRef: Ref<HTMLInputElement>
+  /** Announces the error again when the rider comes back to the field. */
+  onFocus: () => void
   onChange: (value: string) => void
 }) {
-  const { label, type, value, min, max, invalid, inputRef, onChange } = props
+  const { label, type, value, min, max, invalid, inputRef, onFocus, onChange } = props
   const id = `leave-${type}`
   return (
     <div className="field">
@@ -148,6 +158,7 @@ function WhenField(props: {
         value={value}
         aria-invalid={invalid}
         aria-errormessage={invalid ? `${id}-error` : undefined}
+        onFocus={onFocus}
         onChange={(event) => onChange(event.target.value)}
       />
     </div>

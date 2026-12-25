@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TripSearch } from './TripSearch'
 import type { Itinerary } from './api'
@@ -265,18 +265,28 @@ describe('PLN-01: enter a trip search', () => {
     expect(regions.map((region) => region.textContent)).toEqual(['', ''])
   })
 
-  it('NFR-07: the same mistake twice is announced twice, though Orca ignores a text equal to the last one', async () => {
+  it('NFR-07: an error is announced again after each attempt and each return to its field', async () => {
     render(<TripSearch />)
     await pickHomeToCampus()
-    leaveAt('2020-01-01', '09:00')
-    const announce = () => {
-      submit()
-      return document.querySelector('#leave-date-error p')
+    leaveAt('', '')
+    const announced = (name: 'date' | 'time') => document.querySelector(`#leave-${name}-error p`)
+    // Orca ignores a text equal to the last one, so each announcement must be a new element with another text.
+    const expectAnotherDateError = (action: () => void) => {
+      const before = announced('date')
+      action()
+      expect(announced('date')).not.toBe(before)
+      expect(announced('date')?.textContent).not.toBe(before?.textContent)
+      expect(errorOf('Date')).toBe('Required: enter a full date.')
     }
-    const [first, second] = [announce(), announce()]
-    expect(second).not.toBe(first)
-    expect(second?.textContent).not.toBe(first?.textContent)
-    expect(second?.textContent.trim()).toBe(first?.textContent.trim())
+    submit()
+    expectAnotherDateError(submit) // The focus is already in the date.
+    act(() => screen.getByRole('button', { name: 'Find trips' }).focus())
+    expectAnotherDateError(submit) // The focus moves to the date, which counts once.
+
+    const timeError = announced('time')
+    act(() => field('From').focus())
+    expectAnotherDateError(() => act(() => field('Date').focus()))
+    expect(announced('time')).toBe(timeError)
   })
 
   it('criterion 5: shows the description of a stop when offered, picked and searched', async () => {

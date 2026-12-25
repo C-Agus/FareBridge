@@ -477,6 +477,8 @@ the app does. This is how, and the rule for clock changes that D21 left open:
 - **A stop's error is part of its field's label. The errors of the date and time are in live regions above them.** **Why:**
   the owner's check with Orca heard an error twice. Orca reads a field's description with the field, and again because it has
   just changed. A label is read once, except on a date or time, where the browser puts another field inside, for the month
-  or hour, with the same label. A live region is read once, right after the field. Orca ignores a text equal to
-  the last one it announced, so every second attempt adds a space that isn't read. **Cost:** two patterns, and Orca doesn't
-  repeat a date's error when the rider comes back to the field. Only Orca was tested.
+  or hour, with the same label. A live region is read once, right after the field. It is announced again after each
+  attempt and each time the rider comes back to the field. Orca ignores a text equal to the last one it announced, so
+  every second one ends in a space that isn't read. As a description added after the rider leaves, the error was read on
+  each part of the date: month, day, year and picker. **Cost:** two patterns, and code that
+  counts announcements. Only Orca was tested.
