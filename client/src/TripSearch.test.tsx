@@ -40,7 +40,10 @@ afterEach(() => {
 })
 
 const field = (label: string) =>
-  screen.getByLabelText<HTMLInputElement>(label.startsWith('Leave') ? label : `${label} (required)`)
+  screen.getByLabelText<HTMLInputElement>(
+    // An error is part of the label, after this.
+    label.startsWith('Leave') ? label : (text) => text.startsWith(`${label} (required)`),
+  )
 /** What a screen reader says for an element, without what is only for the eye. */
 function spoken(element: Element): string {
   const copy = element.cloneNode(true) as Element
@@ -56,12 +59,23 @@ const headingWithFocus = (name: string) =>
   waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name })))
 const lastQuery = () => Object.fromEntries(itineraries.mock.lastCall?.[0] ?? [])
 
-/** The error that a screen reader reads with the field. */
+/**
+ * The error where a screen reader reads it once: in the label of a stop, or in a live region for the date and
+ * time. As a field's description, Orca reads it twice (D22).
+ */
 function errorOf(label: string): string {
   const input = field(label)
   if (input.getAttribute('aria-invalid') !== 'true') return ''
-  const ids = input.getAttribute('aria-describedby')?.split(' ') ?? []
-  return ids.map((id) => document.getElementById(id)?.textContent).join(' ')
+  const text = (id: string) => document.getElementById(id)?.textContent
+  if (label === 'Date' || label === 'Time') {
+    const id = input.getAttribute('aria-errormessage') ?? ''
+    expect(document.getElementById(id)?.getAttribute('aria-live')).toBe('polite')
+    expect(input.hasAttribute('aria-describedby')).toBe(false)
+    return text(id)?.trim() ?? ''
+  }
+  const error = input.labels?.[0]?.querySelector('.field-error')?.textContent.trim() ?? ''
+  expect((input.getAttribute('aria-describedby') ?? '').split(' ').map(text)).not.toContain(error)
+  return error
 }
 
 async function pick(label: string, name: string) {
@@ -243,6 +257,26 @@ describe('PLN-01: enter a trip search', () => {
       await pick('From', 'Pensacola')
       expect(field('Date').value).toBe('2027-02-01')
     })
+  })
+
+  it('NFR-07: the live regions for errors are there before the first one, or it would not be announced', () => {
+    render(<TripSearch />)
+    const regions = [...document.querySelectorAll('fieldset [aria-live=polite]')]
+    expect(regions.map((region) => region.textContent)).toEqual(['', ''])
+  })
+
+  it('NFR-07: the same mistake twice is announced twice, though Orca ignores a text equal to the last one', async () => {
+    render(<TripSearch />)
+    await pickHomeToCampus()
+    leaveAt('2020-01-01', '09:00')
+    const announce = () => {
+      submit()
+      return document.querySelector('#leave-date-error p')
+    }
+    const [first, second] = [announce(), announce()]
+    expect(second).not.toBe(first)
+    expect(second?.textContent).not.toBe(first?.textContent)
+    expect(second?.textContent.trim()).toBe(first?.textContent.trim())
   })
 
   it('criterion 5: shows the description of a stop when offered, picked and searched', async () => {

@@ -54,6 +54,7 @@ ul {
 /* Stop and operator names can be 200 characters without a space. */
 h2,
 p,
+.field-error,
 dd,
 li,
 button {
@@ -128,6 +129,8 @@ legend {
 }
 
 .field-error {
+  display: block;
+  margin-top: 0.25rem;
   margin-bottom: 0.375rem;
   font-weight: 700;
   color: var(--error);

@@ -225,7 +225,8 @@ test('NFR-07, criterion 3: after a mistake, the keyboard is at the first field t
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   await expect(page.locator('.field-error')).toHaveCount(2)
-  expect(await focused(page)).toBe('From (required)')
+  expect(await focused(page)).toBe('From (required) Required: choose the stop you leave from.')
+  await expect(page.locator(':focus')).toHaveAccessibleDescription('Type a stop name')
 })
 
 test('PLN-01, criterion 3: "leave now" is the time at the origin, not on the device', async ({ page }) => {

@@ -474,3 +474,9 @@ the app does. This is how, and the rule for clock changes that D21 left open:
   "Leave at" gets the first one.
 - **The date that "Leave at" fills in follows the origin**, until the rider enters one. **Why:** it means "today", and that
   can be another day at another stop.
+- **A stop's error is part of its field's label. The errors of the date and time are in live regions above them.** **Why:**
+  the owner's check with Orca heard an error twice. Orca reads a field's description with the field, and again because it has
+  just changed. A label is read once, except on a date or time, where the browser puts another field inside, for the month
+  or hour, with the same label. A live region is read once, right after the field. Orca ignores a text equal to
+  the last one it announced, so every second attempt adds a space that isn't read. **Cost:** two patterns, and Orca doesn't
+  repeat a date's error when the rider comes back to the field. Only Orca was tested.
