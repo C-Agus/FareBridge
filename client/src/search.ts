@@ -1,6 +1,6 @@
 import type { StopInput } from './StopField'
 import type { Stop } from './api'
-import { type LocalTime, formatDate, formatTime, nowIn } from './localTime'
+import { type ExactTime, type LocalTime, formatDate, formatTime, nowIn } from './localTime'
 
 /** The search form as the rider filled it in. */
 export type SearchForm = {
@@ -9,6 +9,8 @@ export type SearchForm = {
   /** "Leave now", or "Leave at" the date and time. */
   leave: 'now' | 'at'
   date: string
+  /** The date is the "today" that the form filled in, so it follows the origin. */
+  dateIsDefault: boolean
   time: string
 }
 
@@ -16,13 +18,14 @@ export type FieldName = 'from' | 'to' | 'date' | 'time'
 export type FormErrors = Partial<Record<FieldName, string>>
 
 /** A search with everything it needs, in the local time of the origin. */
-export type Search = { from: Stop; to: Stop; when: LocalTime }
+export type Search = { from: Stop; to: Stop; when: LocalTime | ExactTime }
 
 export const EMPTY_FORM: SearchForm = {
   from: { text: '', stop: null },
   to: { text: '', stop: null },
   leave: 'now',
   date: '',
+  dateIsDefault: true,
   time: '',
 }
 

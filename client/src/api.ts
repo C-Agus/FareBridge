@@ -43,7 +43,7 @@ export function fetchStops(name: string, signal: AbortSignal): Promise<Stop[]> {
 }
 
 export function fetchItineraries(
-  search: { from: number; to: number; date: string; time: string },
+  search: { from: number; to: number; date: string; time: string; offset?: string },
   signal: AbortSignal,
 ): Promise<SearchResult> {
   const query = new URLSearchParams({
@@ -52,6 +52,7 @@ export function fetchItineraries(
     date: search.date,
     time: search.time,
   })
+  if (search.offset !== undefined) query.set('offset', search.offset)
   return get(`/api/itineraries?${query}`, signal, (body) => (isSearchResult(body) ? body : null))
 }
 

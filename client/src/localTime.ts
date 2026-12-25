@@ -4,11 +4,14 @@
  */
 export type LocalTime = { date: string; time: string }
 
+/** Also says which of the two, when the clocks go back and a time comes twice. The offset is "-05:00" or "Z". */
+export type ExactTime = LocalTime & { offset: string }
+
 const MINUTE_MS = 60_000
 const DAY_MS = 24 * 60 * MINUTE_MS
 
 /** The current date and time in the time zone, also if the device is set to another one (D21). */
-export function nowIn(timeZone: string): LocalTime {
+export function nowIn(timeZone: string): ExactTime {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
     hourCycle: 'h23',
@@ -17,14 +20,20 @@ export function nowIn(timeZone: string): LocalTime {
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
+    timeZoneName: 'longOffset',
   }).formatToParts(new Date())
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? ''
-  return { date: `${part('year')}-${part('month')}-${part('day')}`, time: `${part('hour')}:${part('minute')}` }
+  return {
+    date: `${part('year')}-${part('month')}-${part('day')}`,
+    time: `${part('hour')}:${part('minute')}`,
+    // "GMT-05:00". Some browsers write no offset as "GMT" alone.
+    offset: part('timeZoneName').slice(3) || '+00:00',
+  }
 }
 
 /** What the clock says in the API's "2027-01-04T09:05:00-05:00". */
-export function fromApi(dateTime: string): LocalTime {
-  return { date: dateTime.slice(0, 10), time: dateTime.slice(11, 16) }
+export function fromApi(dateTime: string): ExactTime {
+  return { date: dateTime.slice(0, 10), time: dateTime.slice(11, 16), offset: dateTime.slice(19) }
 }
 
 /** The real minutes between two of the API's times. Their offsets may differ. */

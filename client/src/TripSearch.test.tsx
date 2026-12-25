@@ -140,7 +140,7 @@ describe('PLN-01: enter a trip search', () => {
     await pickHomeToCampus()
     submit()
     await heading('1 direct trip found')
-    expect(lastQuery()).toEqual({ from: '1', to: '3', date: '2027-01-04', time: '09:00' })
+    expect(lastQuery()).toEqual({ from: '1', to: '3', date: '2027-01-04', time: '09:00', offset: '-05:00' })
   })
 
   it('criterion 3: "leave now" is the moment of the search, not when the page was opened', async () => {
@@ -192,8 +192,8 @@ describe('PLN-01: enter a trip search', () => {
     const LATE = new Date('2027-01-05T05:30:00Z')
 
     it.each([
-      ['Home', 'Pensacola', { from: '1', to: '9', date: '2027-01-05', time: '00:30' }],
-      ['Pensacola', 'Home', { from: '9', to: '1', date: '2027-01-04', time: '23:30' }],
+      ['Home', 'Pensacola', { from: '1', to: '9', date: '2027-01-05', time: '00:30', offset: '-05:00' }],
+      ['Pensacola', 'Home', { from: '9', to: '1', date: '2027-01-04', time: '23:30', offset: '-06:00' }],
     ])('"leave now" from %s to %s', async (from, to, query) => {
       vi.setSystemTime(LATE)
       render(<TripSearch />)
@@ -235,9 +235,12 @@ describe('PLN-01: enter a trip search', () => {
       expect([field('Date').value, field('Date').min]).toEqual(['', ''])
       await pick('From', 'Pensacola')
       expect([field('Date').value, field('Date').min]).toEqual(['2027-01-04', '2027-01-04'])
-      // It never replaces what the rider chose.
-      type('Date', '2027-02-01')
+      // It is still "today", so it follows the origin.
       await pick('From', 'Home')
+      expect([field('Date').value, field('Date').min]).toEqual(['2027-01-05', '2027-01-05'])
+      // But it never replaces what the rider chose.
+      type('Date', '2027-02-01')
+      await pick('From', 'Pensacola')
       expect(field('Date').value).toBe('2027-02-01')
     })
   })
@@ -516,9 +519,24 @@ describe('PLN-06, criterion 1: explain empty results', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Search three hours later, from 1:30 AM (next day)' }))
     await heading('1 direct trip found')
-    expect(lastQuery()).toEqual({ from: '1', to: '3', date: '2027-01-05', time: '01:30' })
+    expect(lastQuery()).toEqual({ from: '1', to: '3', date: '2027-01-05', time: '01:30', offset: '-05:00' })
     // The form says what was searched.
     expect([field('Date').value, field('Time').value]).toEqual(['2027-01-05', '01:30'])
+  })
+
+  it.each([
+    ['forward', '2027-03-14T00:30:00-05:00', '2027-03-14T04:30:00-04:00', 'from 4:30 AM EDT', '04:30', '-04:00'],
+    ['back', '2027-11-06T23:30:00-04:00', '2027-11-07T01:30:00-05:00', 'from 1:30 AM EST (next day)', '01:30', '-05:00'],
+  ])('when the clocks go %s, searches on from the exact end of the window', async (_case, from, until, label, time, offset) => {
+    vi.setSystemTime(new Date(from))
+    itineraries.mockImplementation(() => Response.json({ window: { from, until }, itineraries: [] }))
+    render(<TripSearch />)
+    await pickHomeToCampus()
+    submit()
+    await heading('No direct trips found')
+    fireEvent.click(screen.getByRole('button', { name: `Search three hours later, ${label}` }))
+    await waitFor(() => expect(itineraries).toHaveBeenCalledTimes(2))
+    expect(lastQuery()).toEqual({ from: '1', to: '3', date: until.slice(0, 10), time, offset })
   })
 
   it('searches later between the stops that were searched, also if the form was changed since', async () => {
@@ -530,7 +548,7 @@ describe('PLN-06, criterion 1: explain empty results', () => {
     type('From', 'something else')
     fireEvent.click(screen.getByRole('button', { name: /^Search three hours later/ }))
     await waitFor(() => expect(itineraries).toHaveBeenCalledTimes(2))
-    expect(lastQuery()).toEqual({ from: '1', to: '3', date: '2027-01-04', time: '12:00' })
+    expect(lastQuery()).toEqual({ from: '1', to: '3', date: '2027-01-04', time: '12:00', offset: '-05:00' })
     expect(field('From').value).toBe('Home')
   })
 })

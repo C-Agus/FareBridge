@@ -468,5 +468,9 @@ the app does. This is how, and the rule for clock changes that D21 left open:
   Time" for screen readers. Then all of them do. **Why:** in a town with one zone it would only be noise.
 - **An error about the past says what time it is at the origin.** **Why:** a rider in another time zone would otherwise be told
   that a time has passed that hasn't on their own clock.
-- **Known limit:** in the hour that the clocks repeat, "leave now" sends the same time in both. The search starts at the
-  first, so for that one hour a year it can list trips that have just left. Checkout will refuse them (BKG-01, D21).
+- **A search can also send the offset**, which says which 1:30 is meant on the night when the clocks go back. The client
+  sends it for "leave now" and "Search three hours later", where it knows it. **Why:** otherwise "leave now" in the second
+  1:50 would list buses that have left, and miss those of the last hour. **Known limit:** a rider who types 1:30 with
+  "Leave at" gets the first one.
+- **The date that "Leave at" fills in follows the origin**, until the rider enters one. **Why:** it means "today", and that
+  can be another day at another stop.

@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useRef } from 'react'
 import type { Itinerary, Leg, SearchResult, Stop } from './api'
 import { formatMoney, stopInWords } from './format'
 import type { Search } from './search'
-import { dayNote, formatDate, formatDuration, formatTime, fromApi, minutesBetween, zoneName } from './localTime'
+import { type ExactTime, dayNote, formatDate, formatDuration, formatTime, fromApi, minutesBetween, zoneName } from './localTime'
 
 /** What a search ended with. The number tells two searches apart. */
 export type Outcome = { number: number } & (
@@ -21,7 +21,7 @@ type ShownTime = {
 }
 type Show = (dateTime: string, stop: Stop) => ShownTime
 
-export function Results({ outcome, onSearchLater }: { outcome: Outcome; onSearchLater: (search: Search) => void }) {
+export function Results({ outcome, onSearchLater }: { outcome: Outcome; onSearchLater: (search: Search, when: ExactTime) => void }) {
   if (outcome.kind === 'failed') {
     return (
       <Panel heading="The search didn’t work">
@@ -66,7 +66,7 @@ export function Results({ outcome, onSearchLater }: { outcome: Outcome; onSearch
             FareBridge can only find trips that one operator runs the whole way. If none does, a later search
             won’t find one either.
           </p>
-          <button type="button" className="secondary" onClick={() => onSearchLater({ ...search, when: fromApi(window.until) })}>
+          <button type="button" className="secondary" onClick={() => onSearchLater(search, fromApi(window.until))}>
             Search three hours later,{' '}
             <span className="unbroken">from {written(end)}</span>
           </button>

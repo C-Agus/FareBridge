@@ -125,6 +125,12 @@ class NetworkConstraintsTest extends NetworkTest {
         assertThatThrownBy(() -> run(insert)).rootCause().hasMessageContaining(rejectedBy);
     }
 
+    /** NET-02, criterion 7: V8 had a default for the stops that already existed. A new stop has none. */
+    @Test
+    void aNewStopHasNoDefaultTimeZone() {
+        assertRejected("INSERT INTO stops (name, latitude, longitude) VALUES ('X', 0, 0)", "column \"time_zone\"");
+    }
+
     /** NET-03, criterion 3: VAN is a real mode, but another operator's. */
     @ParameterizedTest
     @CsvSource(quoteCharacter = '"', value = {

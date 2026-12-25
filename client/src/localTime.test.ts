@@ -6,9 +6,10 @@ afterEach(() => vi.useRealTimers())
 
 describe('PLN-01: now is the date and time in the zone of the stop (D21)', () => {
   it.each([
-    ['America/New_York', { date: '2027-01-03', time: '23:30' }],
-    ['Europe/Madrid', { date: '2027-01-04', time: '05:30' }],
-    ['Asia/Kathmandu', { date: '2027-01-04', time: '10:15' }],
+    ['America/New_York', { date: '2027-01-03', time: '23:30', offset: '-05:00' }],
+    ['Europe/Madrid', { date: '2027-01-04', time: '05:30', offset: '+01:00' }],
+    ['Asia/Kathmandu', { date: '2027-01-04', time: '10:15', offset: '+05:45' }],
+    ['Africa/Abidjan', { date: '2027-01-04', time: '04:30', offset: '+00:00' }],
   ])('in %s', (timeZone, now) => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-04T04:30:59Z') })
     expect(nowIn(timeZone)).toEqual(now)
@@ -16,7 +17,7 @@ describe('PLN-01: now is the date and time in the zone of the stop (D21)', () =>
 
   it('writes midnight as 00:00, which the API needs, and follows daylight saving time', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-07-04T04:00:00Z') })
-    expect(nowIn('America/New_York')).toEqual({ date: '2027-07-04', time: '00:00' })
+    expect(nowIn('America/New_York')).toEqual({ date: '2027-07-04', time: '00:00', offset: '-04:00' })
   })
 })
 

@@ -205,7 +205,7 @@ test('NFR-07, criterion 3: the whole search works with only the keyboard', async
   expect(await focused(page)).toBe('Search three hours later, from 1:15 AM (next day)')
   await press('Enter')
   await expect(page.locator(':focus')).toHaveText('2 direct trips found')
-  expect(searches[1]).toBe('?from=1&to=3&date=2027-01-06&time=01%3A15')
+  expect(searches[1]).toBe('?from=1&to=3&date=2027-01-06&time=01%3A15&offset=-05%3A00')
 
   // And back up to the form.
   await press('Shift+Tab')
@@ -230,14 +230,14 @@ test('NFR-07, criterion 3: after a mistake, the keyboard is at the first field t
 
 test('PLN-01, criterion 3: "leave now" is the time at the origin, not on the device', async ({ page }) => {
   await searchHomeToCampus(page)
-  await expect.poll(() => searches).toEqual(['?from=1&to=3&date=2027-01-04&time=10%3A30'])
+  await expect.poll(() => searches).toEqual(['?from=1&to=3&date=2027-01-04&time=10%3A30&offset=-05%3A00'])
 })
 
 test('PLN-01, criterion 3: "leave now" from a stop in another time zone is the time there', async ({ page }) => {
   await pick(page, 'From', 'Pensacola')
   await pick(page, 'To', 'Home')
   await page.getByRole('button', { name: 'Find trips' }).click()
-  await expect.poll(() => searches).toEqual(['?from=9&to=1&date=2027-01-04&time=09%3A30'])
+  await expect.poll(() => searches).toEqual(['?from=9&to=1&date=2027-01-04&time=09%3A30&offset=-06%3A00'])
 })
 
 test('PLN-03: results come into view', async ({ page }) => {

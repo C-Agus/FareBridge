@@ -5,6 +5,7 @@ import com.farebridge.network.StopRepository;
 import com.farebridge.web.BadRequestException;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.Comparator;
 import java.util.List;
@@ -35,16 +36,17 @@ class TripSearch {
      * Itineraries that depart within three hours of the time, both ends included.
      *
      * @param time local to the origin. The caller always says when: the server's clock runs in another zone. A
-     *     time that the clocks skip counts as an hour later. If they repeat it, the first one counts, so that no
-     *     trip is missed.
+     *     time that the clocks skip counts as an hour later.
+     * @param offset tells apart the two times that are the same when the clocks go back. If it is null, or isn't
+     *     one of those two, the first counts.
      */
-    SearchResult search(long fromStopId, long toStopId, LocalDateTime time) {
+    SearchResult search(long fromStopId, long toStopId, LocalDateTime time, ZoneOffset offset) {
         if (fromStopId == toStopId) {
             throw new BadRequestException("SAME_STOP", "The origin and the destination are the same stop");
         }
         Stop from = findStop(fromStopId);
         Stop to = findStop(toStopId);
-        SearchWindow window = windowFrom(time.atZone(from.timeZone()));
+        SearchWindow window = windowFrom(ZonedDateTime.ofLocal(time, from.timeZone(), offset));
         List<Itinerary> itineraries = rides.findDirect(from, to, window).stream()
                 .map(ride -> pricer.price(List.of(ride)))
                 .flatMap(Optional::stream)

@@ -405,19 +405,24 @@ class ItineraryEndpointTest extends ApiTest {
     /** PLN-03: three hours are real hours too, and the window says so. */
     @ParameterizedTest
     @CsvSource({
-        "2027-03-14, 00:30, 00:30-05:00, 04:30-04:00",
-        "2027-11-07, 00:30, 00:30-04:00, 02:30-05:00",
+        "2027-03-14, 00:30, '', 00:30-05:00, 04:30-04:00, 49",
+        "2027-11-07, 00:30, '', 00:30-04:00, 02:30-05:00, 25",
         // A time that the clocks skip, and one that they repeat.
-        "2027-03-14, 02:30, 03:30-04:00, 06:30-04:00",
-        "2027-11-07, 01:30, 01:30-04:00, 03:30-05:00"
+        "2027-03-14, 02:30, '', 03:30-04:00, 06:30-04:00, 43",
+        "2027-11-07, 01:30, '', 01:30-04:00, 03:30-05:00, 25",
+        // The offset says which of the two, and only matters for them.
+        "2027-11-07, 01:30, -04:00, 01:30-04:00, 03:30-05:00, 25",
+        "2027-11-07, 01:30, -05:00, 01:30-05:00, 04:30-05:00, 31",
+        "2027-11-07, 00:30, -05:00, 00:30-04:00, 02:30-05:00, 25"
     })
-    void theWindowIsThreeRealHours(String date, String time, String from, String until) {
+    void theWindowIsThreeRealHours(
+            String date, String time, String offset, String from, String until, int trips) {
         long route = route(bus, a, b);
         for (int departure = 0; departure < 600; departure += 5) {
             trip(route, EVERY_DAY, departure, departure + 1);
         }
 
-        HttpResponse<String> response = search(a, b, date, time);
+        HttpResponse<String> response = search(a, b, date, time + (offset.isEmpty() ? "" : "&offset=" + offset));
 
         JsonNode window = parse(response).get("window");
         assertThat(timeAndOffset(window.get("from"))).isEqualTo(from);
@@ -425,7 +430,7 @@ class ItineraryEndpointTest extends ApiTest {
         List<OffsetDateTime> departures = legs(response).stream()
                 .map(leg -> OffsetDateTime.parse(leg.get("departure").stringValue()))
                 .toList();
-        assertThat(departures).isNotEmpty().allSatisfy(departure -> assertThat(departure)
+        assertThat(departures).hasSize(trips).isSorted().allSatisfy(departure -> assertThat(departure)
                 .isBetween(
                         OffsetDateTime.parse(window.get("from").stringValue()),
                         OffsetDateTime.parse(window.get("until").stringValue())));

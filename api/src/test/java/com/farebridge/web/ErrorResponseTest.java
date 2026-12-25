@@ -50,7 +50,9 @@ class ErrorResponseTest extends ApiTest {
         "from=1&to=2&date=%2B999999999-12-31&time=09:00, The parameter 'date' must be a real date such as 2027-01-04",
         "from=1&to=2&date=2027-01-04&time=9am,        The parameter 'time' must be a time of day from 00:00 to 23:59",
         "from=1&to=2&date=2027-01-04&time=24:00,      The parameter 'time' must be a time of day from 00:00 to 23:59",
-        "from=1&to=2&date=2027-01-04&time=09:00:30,   The parameter 'time' must be a time of day from 00:00 to 23:59"
+        "from=1&to=2&date=2027-01-04&time=09:00:30,   The parameter 'time' must be a time of day from 00:00 to 23:59",
+        "from=1&to=2&date=2027-01-04&time=09:00&offset=EST,       The parameter 'offset' must be an offset from UTC such as -05:00",
+        "from=1&to=2&date=2027-01-04&time=09:00&offset=%2B25:00,  The parameter 'offset' must be an offset from UTC such as -05:00"
     })
     void badInput(String query, String message) {
         stop("A");

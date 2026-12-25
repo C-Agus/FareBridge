@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { type Outcome, Results } from './Results'
 import { SearchForm } from './SearchForm'
 import { ApiFailure, fetchItineraries } from './api'
-import { nowIn } from './localTime'
+import { type ExactTime, nowIn } from './localTime'
 import { EMPTY_FORM, type FieldName, type FormErrors, type Search, type SearchForm as Form, findErrors } from './search'
 
 const FIELD_ORDER: FieldName[] = ['from', 'to', 'date', 'time']
@@ -23,8 +23,9 @@ export function TripSearch() {
     setSearching(false)
     setForm((current) => {
       const next = { ...current, ...changes }
-      // Starts at today, which is only known once there is an origin.
-      if ((changes.leave || changes.from) && next.leave === 'at' && next.date === '') next.date = todayAt(next) ?? ''
+      if (changes.date !== undefined) next.dateIsDefault = changes.date === ''
+      // Starts at today, which is only known once there is an origin, and changes with it.
+      else if ((changes.leave || changes.from) && next.leave === 'at' && next.dateIsDefault) next.date = todayAt(next) ?? ''
       return next
     })
     // An error disappears when its field is changed. The two stops share one, and so do the date and time. The
@@ -50,7 +51,8 @@ export function TripSearch() {
     return true
   }
 
-  async function submit(submitted: Form) {
+  /** @param later the exact date and time in the form, if they came from an earlier answer */
+  async function submit(submitted: Form, later?: ExactTime) {
     lastRequest.current?.abort()
     const request = new AbortController()
     lastRequest.current = request
@@ -69,10 +71,10 @@ export function TripSearch() {
     setSearching(true)
     try {
       const when =
-        submitted.leave === 'now' ? nowIn(from.stop.timeZone) : { date: submitted.date, time: submitted.time }
+        submitted.leave === 'now' ? nowIn(from.stop.timeZone) : (later ?? { date: submitted.date, time: submitted.time })
       const search: Search = { from: from.stop, to: to.stop, when }
       const result = await fetchItineraries(
-        { from: search.from.id, to: search.to.id, date: when.date, time: when.time },
+        { from: search.from.id, to: search.to.id, ...when },
         request.signal,
       )
       finish({ kind: 'answered', search, result })
@@ -82,17 +84,19 @@ export function TripSearch() {
     }
   }
 
-  function searchLater({ from, to, when }: Search) {
+  function searchLater({ from, to }: Search, when: ExactTime) {
     // The form changes too, so that it always says what was searched.
     const later: Form = {
       from: { text: from.name, stop: from },
       to: { text: to.name, stop: to },
       leave: 'at',
-      ...when,
+      date: when.date,
+      dateIsDefault: false,
+      time: when.time,
     }
     // At once, because a refused search moves the focus to the date or time, which may not be on the page yet.
     flushSync(() => setForm(later))
-    void submit(later)
+    void submit(later, when)
   }
 
   return (
