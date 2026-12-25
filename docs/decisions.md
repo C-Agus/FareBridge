@@ -491,7 +491,7 @@ of the slice add the guess limit, the session limits, the screens and HTTPS:
 - **Sessions live on the server, in PostgreSQL, through Spring Session.** The browser only holds a random ID, in a cookie that
   scripts can't read. **Why:** signing out has to end a session at once (ACC-02), and staff sessions have to end after 30
   unused minutes (NFR-11). A self-contained token stays valid until it expires, unless the server keeps a list of cancelled
-  ones, which is a session table again. **Cost:** a query per request that needs the user, and session IDs are stored as they
+  ones, which is a session table again. **Cost:** a few small queries per request with a session, and session IDs are stored as they
   are, so a leaked database would expose live sessions. A session table of our own could hash them, but it would be security
   code of our own to maintain.
 - **A session holds only the ID of the account.** The account and its role are read for each request. **Why:** a changed role

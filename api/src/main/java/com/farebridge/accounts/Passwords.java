@@ -22,12 +22,13 @@ class Passwords {
     private final String unusedHash = encoder.encode("no account has this password");
 
     void check(String password, List<String> problems) {
-        // An emoji is one character, as a person would count it.
-        int length = password == null ? 0 : password.codePointCount(0, password.length());
+        int length = password == null ? 0 : length(password);
         if (length < SHORTEST) {
             problems.add("The password must have at least " + SHORTEST + " characters");
         } else if (length > LONGEST) {
             problems.add("The password can't be longer than " + LONGEST + " characters");
+        } else if (hasBrokenCharacter(password)) {
+            problems.add("The password contains a character that isn't valid");
         }
     }
 
@@ -36,12 +37,28 @@ class Passwords {
     }
 
     boolean matches(String password, String hash) {
+        if (length(password) > LONGEST || hasBrokenCharacter(password)) {
+            // No account can have it. Normalizing a very long text can take minutes, which would stall the API. The
+            // reply still takes as long as for any other wrong password.
+            encoder.matches("", hash);
+            return false;
+        }
         return encoder.matches(normalize(password), hash);
     }
 
     /** Takes as long as a real check, so that the time of a reply doesn't tell whether an account exists. */
     void matchesNothing(String password) {
         matches(password, unusedHash);
+    }
+
+    /** An emoji is one character, as a person would count it. */
+    private static int length(String password) {
+        return password.codePointCount(0, password.length());
+    }
+
+    /** Half of a surrogate pair, which can't be turned into bytes to hash. */
+    private static boolean hasBrokenCharacter(String password) {
+        return password.codePoints().anyMatch(c -> Character.getType(c) == Character.SURROGATE);
     }
 
     /** Devices can send the same letter, such as é, as one character or as two. */

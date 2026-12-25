@@ -29,7 +29,8 @@ class ApiErrorHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler
     ResponseEntity<Object> handleRefused(RequestRefusedException e, WebRequest request) {
-        return handleExceptionInternal(e, new ApiError(e.code(), e.getMessage()), new HttpHeaders(), e.status(), request);
+        ApiError error = new ApiError(e.code(), e.getMessage());
+        return handleExceptionInternal(e, error, new HttpHeaders(), e.status(), request);
     }
 
     /** Input that breaks a rule, so nothing was saved. The message lists every problem. */

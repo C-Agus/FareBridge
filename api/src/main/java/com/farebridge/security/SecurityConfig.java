@@ -31,14 +31,14 @@ class SecurityConfig {
                         // Lets the error page describe a request that already failed. It can't be requested directly.
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .anyRequest().authenticated())
-                // Every request except a read must repeat the value of the XSRF-TOKEN cookie in the X-XSRF-TOKEN header.
-                // Another website can make the browser send the cookie, but it can't read it (NFR-12).
+                // Every request except a read must repeat the value of the XSRF-TOKEN cookie in the X-XSRF-TOKEN
+                // header. Another website can make the browser send the cookie, but it can't read it (NFR-12).
                 .csrf(csrf -> csrf.spa())
                 .securityContext(context -> context.securityContextRepository(session))
                 .exceptionHandling(e -> e.authenticationEntryPoint(errors).accessDeniedHandler(errors))
                 // SessionController signs out. Spring's own address would be one that no test lists.
                 .logout(AbstractHttpConfigurer::disable)
-                // Would keep a refused request in a session, to repeat it after a sign-in page that this API doesn't have.
+                // Would keep a refused request in a session, to repeat it after signing in on a page of Spring's own.
                 .requestCache(AbstractHttpConfigurer::disable)
                 .build();
     }

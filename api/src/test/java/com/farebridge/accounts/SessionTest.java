@@ -1,10 +1,12 @@
 package com.farebridge.accounts;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import com.farebridge.ApiTest;
 import com.farebridge.TestBrowser;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -63,7 +65,8 @@ class SessionTest extends ApiTest {
         "bo@example.com,        correct horse battery",
         "not an address,        correct horse battery",
         "'',                    correct horse battery",
-        "a\\u0000@example.com,  correct horse battery"
+        "a\\u0000@example.com,  correct horse battery",
+        "ana@example.com,       correct horse battery\\ud800"
     })
     void refusesWrongCredentials(String email, String password) {
         TestBrowser browser = newBrowser();
@@ -74,6 +77,61 @@ class SessionTest extends ApiTest {
         assertThat(response.body())
                 .isEqualTo("{\"code\":\"WRONG_CREDENTIALS\",\"message\":\"Email or password is incorrect\"}");
         assertThat(browser.cookies).doesNotContainKey(TestBrowser.SESSION);
+    }
+
+    /** ACC-02: normalizing this text would take minutes, for anyone who sends it, without an account. */
+    @ParameterizedTest
+    @ValueSource(strings = {EMAIL, "bo@example.com"})
+    void refusesAVeryLongPasswordQuickly(String email) {
+        String password = "a" + "\\u0301\\u0316".repeat(80_000);
+
+        HttpResponse<String> response =
+                assertTimeoutPreemptively(Duration.ofSeconds(3), () -> newBrowser().signIn(email, password));
+
+        assertThat(response.statusCode()).isEqualTo(401);
+    }
+
+    /** ACC-02 and NFR-09: a cookie that isn't a session ID. The first two decode to a NUL and to plain text. */
+    @ParameterizedTest
+    @ValueSource(strings = {"AA==", "aGVsbG8=", "%%%", "x"})
+    void ignoresAMalformedSessionCookie(String cookie) {
+        TestBrowser browser = newBrowser();
+        browser.cookies.put(TestBrowser.SESSION, cookie);
+
+        assertThat(browser.get("/api/stops?name=ma").statusCode()).isEqualTo(200);
+        assertNotSignedIn(browser.get("/api/session"));
+        assertThat(browser.signIn(EMAIL, TestBrowser.PASSWORD).statusCode()).isEqualTo(200);
+    }
+
+    /** NFR-09: the standard error, also when the sessions themselves can't be read. */
+    @Test
+    void reportsThatSessionsCannotBeRead() {
+        TestBrowser browser = newBrowser();
+        browser.signIn(EMAIL, TestBrowser.PASSWORD);
+        jdbc.sql("ALTER TABLE spring_session RENAME TO gone").update();
+        try {
+            HttpResponse<String> response = browser.get("/api/session");
+
+            assertThat(response.statusCode()).isEqualTo(500);
+            assertThat(response.body()).isEqualTo("{\"code\":\"INTERNAL_SERVER_ERROR\",\"message\":"
+                    + "\"Something went wrong on our side. Please try again later\"}");
+        } finally {
+            jdbc.sql("ALTER TABLE gone RENAME TO spring_session").update();
+        }
+    }
+
+    /** ACC-02: a public endpoint doesn't ask who is signed in, so it works without the accounts. */
+    @Test
+    void aPublicEndpointDoesNotLoadTheAccount() {
+        TestBrowser browser = newBrowser();
+        browser.signIn(EMAIL, TestBrowser.PASSWORD);
+        jdbc.sql("ALTER TABLE users RENAME TO gone").update();
+        try {
+            assertThat(browser.get("/api/stops?name=ma").statusCode()).isEqualTo(200);
+            assertThat(browser.get("/api/session").statusCode()).isEqualTo(500);
+        } finally {
+            jdbc.sql("ALTER TABLE gone RENAME TO users").update();
+        }
     }
 
     /** ACC-02. */
@@ -140,7 +198,7 @@ class SessionTest extends ApiTest {
                 .isEqualTo(200);
     }
 
-    /** NFR-01, criterion 2, and the same for registering. */
+    /** NFR-01, criterion 2, and the same for registering and for signing in with the right password. */
     @Test
     void thePasswordIsNeverLogged(CapturedOutput output) {
         TestBrowser browser = newBrowser();
@@ -151,6 +209,12 @@ class SessionTest extends ApiTest {
         browser.send("POST", "/api/session", "{\"email\": \"ana@example.com\", \"password\": \"hunter2-cut off");
         browser.send("POST", "/api/session", "{\"email\": [], \"password\": \"hunter2-wrong-type\"}");
         browser.send("POST", "/api/session", "{\"password\": [\"hunter2-in-a-list\"]}");
+        HttpResponse<String> unquoted =
+                browser.send("POST", "/api/session", "{\"email\": \"ana@example.com\", \"password\": hunter2}");
+        assertThat(unquoted.statusCode()).isEqualTo(400);
+        assertThat(unquoted.body()).doesNotContain("hunter2");
+        assertThat(browser.register("Cy", "cy@example.com", "hunter2-is-right").statusCode()).isEqualTo(201);
+        assertThat(browser.signIn("cy@example.com", "hunter2-is-right").statusCode()).isEqualTo(200);
 
         // The requests are in the log, so the check below means something.
         assertThat(output).contains("SignIn[email=ana@example.com]").contains("Registration[email=ana@example.com]");

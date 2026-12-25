@@ -83,6 +83,13 @@ class RegistrationTest extends ApiTest {
         assertRefused("C", "c@example.com", "x".repeat(129), "The password can't be longer than 128 characters");
     }
 
+    /** ACC-01: half of an emoji can't be hashed. */
+    @Test
+    void refusesABrokenCharacterInThePassword() {
+        assertRefused(
+                "A", "a@example.com", "twelve chars\\ud800", "The password contains a character that isn't valid");
+    }
+
     /** ACC-01: every problem at once, and nothing is saved. */
     @Test
     void refusesMissingDetails() {
@@ -103,7 +110,9 @@ class RegistrationTest extends ApiTest {
         "A\\u0000, a@example.com,       An account's name can't contain a NUL character",
         "A,       a,                    The email address must look like name@example.com",
         "A,       a@b@c,                The email address must look like name@example.com",
-        "A,       a\\u0000@example.com, The email address must look like name@example.com"
+        "A,       a\\u0000@example.com, The email address must look like name@example.com",
+        "A,       a\\u2003b@example.com, The email address must look like name@example.com",
+        "A,       a\\ud800@example.com, The email address must look like name@example.com"
     })
     void refusesBadDetails(String name, String email, String problem) {
         assertRefused(name, email, TestBrowser.PASSWORD, problem);
@@ -163,6 +172,14 @@ class RegistrationTest extends ApiTest {
         assertThatThrownBy(() -> insert(name, email, hash, role))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("\"" + constraint + "\"");
+    }
+
+    /** NFR-01: PostgreSQL would add the refused row to the error, and the error goes to the log. */
+    @Test
+    void aRefusedRowIsNotInTheError() {
+        assertThatThrownBy(() -> insert("A", "a@example.com", "correct horse battery", "RIDER"))
+                .hasMessageContaining("users_password_is_hashed")
+                .hasMessageNotContaining("correct horse battery");
     }
 
     /** ACC-01: the lengths, which don't fit in the table above. */

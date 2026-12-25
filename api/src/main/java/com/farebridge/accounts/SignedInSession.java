@@ -45,12 +45,14 @@ public class SignedInSession implements SecurityContextRepository {
         }
     }
 
-    /** Spring Security calls this only when a request needs to know who sent it, so public endpoints cost no query. */
+    /** Called only when a request needs to know who sent it, so not for a public endpoint. */
     @Override
     @SuppressWarnings("deprecation") // The interface still requires this method, and its replacement calls it.
     public SecurityContext loadContext(HttpRequestResponseHolder holder) {
         SecurityContext context = SecurityContextHolder.createEmptyContext();
-        userId(holder.getRequest()).flatMap(users::findById).ifPresent(user -> context.setAuthentication(signedIn(user)));
+        userId(holder.getRequest())
+                .flatMap(users::findById)
+                .ifPresent(user -> context.setAuthentication(signedIn(user)));
         return context;
     }
 

@@ -17,11 +17,14 @@ import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.function.RouterFunction;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping;
 
@@ -35,6 +38,9 @@ class EndpointSecurityTest extends ApiTest {
 
     private static final Set<RequestMethod> READS = Set.of(RequestMethod.GET, RequestMethod.HEAD, RequestMethod.OPTIONS);
 
+    private static final Set<RequestMethod> ANY_METHOD = Set.of(
+            RequestMethod.GET, RequestMethod.POST, RequestMethod.PUT, RequestMethod.PATCH, RequestMethod.DELETE);
+
     @Autowired
     private List<RequestMappingInfoHandlerMapping> mappings;
 
@@ -45,12 +51,14 @@ class EndpointSecurityTest extends ApiTest {
 
         private final AtomicInteger changes = new AtomicInteger();
 
-        @GetMapping({"/api/new", "/api/new/{id}", "/api/operator/new", "/api/admin/new"})
+        @GetMapping({"/api/new", "/api/new/{id}", "/api/operator/new", "/api/admin/new/1"})
         String read() {
             return "done";
         }
 
-        @PostMapping({"/api/new", "/api/operator/new", "/api/admin/new"})
+        @RequestMapping(
+                path = {"/api/new", "/api/operator/new/1", "/api/admin/new"},
+                method = {RequestMethod.POST, RequestMethod.PUT, RequestMethod.PATCH, RequestMethod.DELETE})
         int change() {
             return changes.incrementAndGet();
         }
@@ -59,12 +67,24 @@ class EndpointSecurityTest extends ApiTest {
     @Autowired
     private NewEndpoints newEndpoints;
 
+    @Autowired
+    private ApplicationContext context;
+
     /** The list below must be complete, or the other tests prove nothing. */
     @Test
     void findsEveryEndpoint() {
         assertThat(endpoints())
                 .containsAll(PUBLIC)
                 .contains("GET /api/session", "DELETE /api/session", "GET /api/new", "GET /api/new/1", "POST /api/new");
+        assertThat(context.getBeansOfType(RouterFunction.class))
+                .as("endpoints of this kind aren't in the list yet")
+                .isEmpty();
+    }
+
+    /** NFR-01: Spring Boot would add an account with a password that it prints in the log. */
+    @Test
+    void thereIsNoBuiltInAccount() {
+        assertThat(context.getBeansOfType(UserDetailsService.class)).isEmpty();
     }
 
     /** NFR-02, criterion 1, and ACC-03, criterion 2. The token is valid, so only the session is missing. */
@@ -133,8 +153,10 @@ class EndpointSecurityTest extends ApiTest {
         int before = newEndpoints.changes.get();
         TestBrowser browser = signedIn(role);
 
-        for (String method : List.of("GET", "POST")) {
-            assertArea(call(browser, method + " /api/operator/new"), operatorArea);
+        assertArea(call(browser, "GET /api/operator/new"), operatorArea);
+        assertArea(call(browser, "GET /api/admin/new/1"), adminArea);
+        for (String method : List.of("POST", "PUT", "PATCH", "DELETE")) {
+            assertArea(call(browser, method + " /api/operator/new/1"), operatorArea);
             assertArea(call(browser, method + " /api/admin/new"), adminArea);
             assertThat(call(browser, method + " /api/new").statusCode()).isEqualTo(200);
         }
@@ -145,11 +167,11 @@ class EndpointSecurityTest extends ApiTest {
     @Test
     void aChangedRoleCountsAtOnce() {
         TestBrowser browser = signedIn(Role.PLATFORM_ADMIN);
-        assertThat(browser.get("/api/admin/new").statusCode()).isEqualTo(200);
+        assertThat(browser.get("/api/admin/new/1").statusCode()).isEqualTo(200);
 
         jdbc.sql("UPDATE users SET role = 'RIDER'").update();
 
-        assertThat(browser.get("/api/admin/new").statusCode()).isEqualTo(403);
+        assertThat(browser.get("/api/admin/new/1").statusCode()).isEqualTo(403);
     }
 
     private static void assertArea(HttpResponse<String> response, int status) {
@@ -176,9 +198,11 @@ class EndpointSecurityTest extends ApiTest {
             for (RequestMappingInfo info : mapping.getHandlerMethods().keySet()) {
                 Set<RequestMethod> methods = info.getMethodsCondition().getMethods();
                 for (String path : info.getPatternValues()) {
+                    // An address that the pattern doesn't accept would get a 401 too, and hide an open endpoint.
+                    assertThat(path).as("a variable with a pattern needs an example here").doesNotContain(":");
                     String address = path.replaceAll("\\{[^}]*}|\\*+", "1");
                     // An endpoint without a method accepts all of them, so it can change data too.
-                    for (RequestMethod method : methods.isEmpty() ? Set.of(RequestMethod.GET, RequestMethod.POST) : methods) {
+                    for (RequestMethod method : methods.isEmpty() ? ANY_METHOD : methods) {
                         endpoints.add(method + " " + address);
                     }
                 }
