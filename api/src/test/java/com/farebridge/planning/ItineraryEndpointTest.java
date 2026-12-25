@@ -20,6 +20,9 @@ import com.farebridge.network.TransportMode;
 import java.net.http.HttpResponse;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -63,18 +66,19 @@ class ItineraryEndpointTest extends ApiTest {
      */
     @Test
     void listsADirectTripWithItsTimesOperatorModeAndFare() {
-        long square = stops.save(new NewStop("Square", "North side", 30, -84)).id();
+        long square = stops.save(new NewStop("Square", "North side", 30, -84, CENTRAL)).id();
         trip(route(bus, a, b, square), EVERY_DAY, 540, 550, 565);
 
         HttpResponse<String> response = search(b, square, MONDAY_4, "09:00");
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).isEqualTo("""
-                {"itineraries":[{"legs":[{\
+                {"window":{"from":"2027-01-04T09:00:00-05:00","until":"2027-01-04T12:00:00-05:00"},\
+                "itineraries":[{"legs":[{\
                 "operator":{"id":1,"name":"City Bus"},"mode":"BUS",\
-                "from":{"id":2,"name":"B","description":null},\
-                "to":{"id":4,"name":"Square","description":"North side"},\
-                "departure":"2027-01-04T09:10:00","arrival":"2027-01-04T09:25:00",\
+                "from":{"id":2,"name":"B","description":null,"timeZone":"America/New_York"},\
+                "to":{"id":4,"name":"Square","description":"North side","timeZone":"America/Chicago"},\
+                "departure":"2027-01-04T09:10:00-05:00","arrival":"2027-01-04T08:25:00-06:00",\
                 "fare":{"cents":200,"currency":"USD"}}],\
                 "total":{"cents":200,"currency":"USD"}}]}""");
     }
@@ -145,8 +149,8 @@ class ItineraryEndpointTest extends ApiTest {
 
         JsonNode leg = onlyLeg(search(b, c, SATURDAY_9, "00:05"));
 
-        assertThat(leg.get("departure").stringValue()).isEqualTo("2027-01-09T00:10:00");
-        assertThat(leg.get("arrival").stringValue()).isEqualTo("2027-01-09T00:30:00");
+        assertThat(leg.get("departure").stringValue()).isEqualTo("2027-01-09T00:10:00-05:00");
+        assertThat(leg.get("arrival").stringValue()).isEqualTo("2027-01-09T00:30:00-05:00");
         // Monday's early hours belong to Sunday, when the trip doesn't run.
         assertThat(departures(b, c, MONDAY_4, "00:05")).isEmpty();
     }
@@ -298,7 +302,8 @@ class ItineraryEndpointTest extends ApiTest {
         HttpResponse<String> response = search(a, b, MONDAY_4, "09:00");
 
         assertThat(response.statusCode()).isEqualTo(200);
-        assertThat(response.body()).isEqualTo("{\"itineraries\":[]}");
+        assertThat(response.body()).isEqualTo("""
+                {"window":{"from":"2027-01-04T09:00:00-05:00","until":"2027-01-04T12:00:00-05:00"},"itineraries":[]}""");
     }
 
     /** PLN-03: only the request says when. The API answers for any date, long gone or far away. */
@@ -308,6 +313,133 @@ class ItineraryEndpointTest extends ApiTest {
         trip(route(bus, a, b), EVERY_DAY, 1430, 1440);
 
         assertThat(departures(a, b, date, "23:00")).containsExactly(date + "T23:50:00");
+    }
+
+    /** PLN-03, criterion 5 (API half), and NET-04, criterion 4. */
+    @Test
+    void eachTimeIsLocalToItsOwnStop() {
+        long tallahassee = stop("Tallahassee", EASTERN);
+        long marianna = stop("Marianna", CENTRAL);
+        long pensacola = stop("Pensacola", CENTRAL);
+        trip(route(bus, tallahassee, marianna, pensacola), EVERY_DAY, 540, 570, 720);
+
+        assertThat(ridesWithOffsets(tallahassee, marianna, MONDAY_4, "09:00"))
+                .containsExactly("09:00-05:00 to 08:30-06:00");
+        assertThat(ridesWithOffsets(tallahassee, pensacola, MONDAY_4, "09:00"))
+                .containsExactly("09:00-05:00 to 11:00-06:00");
+    }
+
+    /** PLN-01: the requested time is the origin's. This trip's stored times are in another zone. */
+    @Test
+    void theRequestedTimeIsLocalToTheOrigin() {
+        long marianna = stop("Marianna", CENTRAL);
+        long pensacola = stop("Pensacola", CENTRAL);
+        trip(route(bus, a, marianna, pensacola), EVERY_DAY, 540, 570, 720);
+
+        assertThat(ridesWithOffsets(marianna, pensacola, MONDAY_4, "08:30"))
+                .containsExactly("08:30-06:00 to 11:00-06:00");
+        assertThat(departures(marianna, pensacola, MONDAY_4, "08:31")).isEmpty();
+        assertThat(departures(marianna, pensacola, MONDAY_4, "05:30")).hasSize(1);
+        assertThat(departures(marianna, pensacola, MONDAY_4, "05:29")).isEmpty();
+    }
+
+    /** PLN-03 and PLN-05: a trip that starts on Saturday can leave a stop further west on Friday, at Friday's fare. */
+    @Test
+    void aTripCanBeBoardedOnTheDayBeforeItStarts() {
+        long marianna = stop("Marianna", CENTRAL);
+        long pensacola = stop("Pensacola", CENTRAL);
+        trip(route(bus, a, marianna, pensacola), Set.of(SATURDAY), 10, 40, 100);
+        fares.save(new OperatorFare(bus, LocalDate.parse(SATURDAY_9), Money.usd(250)));
+
+        assertThat(departures(marianna, pensacola, FRIDAY_8, "23:00")).containsExactly("2027-01-08T23:40:00");
+        assertThat(onlyFare(search(marianna, pensacola, FRIDAY_8, "23:00"))).isEqualTo(200);
+        assertThat(departures(marianna, pensacola, SATURDAY_9, "23:00")).isEmpty();
+        assertThat(onlyFare(search(a, pensacola, SATURDAY_9, "00:00"))).isEqualTo(250);
+    }
+
+    /** PLN-03: the search for the day a trip started works for the zones furthest from UTC, on both sides. */
+    @ParameterizedTest
+    @CsvSource({
+        "Pacific/Kiritimati, Pacific/Pago_Pago",
+        "Pacific/Pago_Pago, Pacific/Kiritimati",
+        "Pacific/Kiritimati, Pacific/Kiritimati",
+        "Pacific/Pago_Pago, Pacific/Pago_Pago"
+    })
+    void findsTripsAnywhereAtAnyTimeOfDay(String first, String second) {
+        long start = stop("Start", first);
+        long middle = stop("Middle", second);
+        long end = stop("End", second);
+        long route = route(bus, start, middle, end);
+        // Leaves Start at midnight and at 23:59 on Monday, and Middle one minute or two days later.
+        trip(route, Set.of(MONDAY), 0, 1, 10);
+        trip(route, Set.of(MONDAY), 1439, 1439 + 2 * 1440, 1450 + 2 * 1440);
+        LocalDate monday = LocalDate.parse(MONDAY_4);
+        List<LocalDateTime> expected = List.of(
+                localTime(monday.atTime(0, 1), first, second), localTime(monday.plusDays(2).atTime(23, 59), first, second));
+
+        for (LocalDateTime departure : expected) {
+            for (LocalDateTime searched : List.of(departure, departure.minusHours(3))) {
+                assertThat(departures(middle, end, searched.toLocalDate().toString(), searched.toLocalTime().toString()))
+                        .as("searched %s", searched)
+                        .containsExactly(departure + ":00");
+            }
+        }
+    }
+
+    /**
+     * NET-04, criterion 5, and PLN-03: the clocks change at 2:00 on Sunday 14 March and Sunday 7 November 2027. The
+     * ride from 23:30 takes four hours on any night.
+     */
+    @ParameterizedTest
+    @CsvSource({
+        "2027-03-13, 23:30-05:00 to 04:30-04:00",
+        "2027-11-06, 23:30-04:00 to 02:30-05:00",
+        "2027-01-09, 23:30-05:00 to 03:30-05:00"
+    })
+    void aRideTakesAsLongAsEverWhenTheClocksChange(String saturday, String ride) {
+        trip(route(bus, a, b), EVERY_DAY, 1410, 1410 + 240);
+
+        assertThat(ridesWithOffsets(a, b, saturday, "23:00")).containsExactly(ride);
+    }
+
+    /** PLN-03: three hours are real hours too, and the window says so. */
+    @ParameterizedTest
+    @CsvSource({
+        "2027-03-14, 00:30, '', 00:30-05:00, 04:30-04:00, 49",
+        "2027-11-07, 00:30, '', 00:30-04:00, 02:30-05:00, 25",
+        // A time that the clocks skip, and one that they repeat.
+        "2027-03-14, 02:30, '', 03:30-04:00, 06:30-04:00, 43",
+        "2027-11-07, 01:30, '', 01:30-04:00, 03:30-05:00, 25",
+        // The offset says which of the two, and only matters for them.
+        "2027-11-07, 01:30, -04:00, 01:30-04:00, 03:30-05:00, 25",
+        "2027-11-07, 01:30, -05:00, 01:30-05:00, 04:30-05:00, 31",
+        "2027-11-07, 00:30, -05:00, 00:30-04:00, 02:30-05:00, 25"
+    })
+    void theWindowIsThreeRealHours(
+            String date, String time, String offset, String from, String until, int trips) {
+        long route = route(bus, a, b);
+        for (int departure = 0; departure < 600; departure += 5) {
+            trip(route, EVERY_DAY, departure, departure + 1);
+        }
+
+        HttpResponse<String> response = search(a, b, date, time + (offset.isEmpty() ? "" : "&offset=" + offset));
+
+        JsonNode window = parse(response).get("window");
+        assertThat(timeAndOffset(window.get("from"))).isEqualTo(from);
+        assertThat(timeAndOffset(window.get("until"))).isEqualTo(until);
+        List<OffsetDateTime> departures = legs(response).stream()
+                .map(leg -> OffsetDateTime.parse(leg.get("departure").stringValue()))
+                .toList();
+        assertThat(departures).hasSize(trips).isSorted().allSatisfy(departure -> assertThat(departure)
+                .isBetween(
+                        OffsetDateTime.parse(window.get("from").stringValue()),
+                        OffsetDateTime.parse(window.get("until").stringValue())));
+    }
+
+    private static LocalDateTime localTime(LocalDateTime time, String zone, String otherZone) {
+        return time.atZone(ZoneId.of(zone))
+                .withZoneSameInstant(ZoneId.of(otherZone))
+                .toLocalDateTime();
     }
 
     private long operator(String name, TransportMode mode, long cents) {
@@ -349,10 +481,23 @@ class ItineraryEndpointTest extends ApiTest {
         return onlyLeg(response).get("fare").get("cents").longValue();
     }
 
+    /** Without the offset, such as 2027-01-04T09:05:00. */
     private List<String> departures(long from, long to, String date, String time) {
         return legs(search(from, to, date, time)).stream()
-                .map(leg -> leg.get("departure").stringValue())
+                .map(leg -> leg.get("departure").stringValue().substring(0, 19))
                 .toList();
+    }
+
+    /** With the offsets, such as "09:00-05:00 to 08:30-06:00". */
+    private List<String> ridesWithOffsets(long from, long to, String date, String time) {
+        return legs(search(from, to, date, time)).stream()
+                .map(leg -> timeAndOffset(leg.get("departure")) + " to " + timeAndOffset(leg.get("arrival")))
+                .toList();
+    }
+
+    private static String timeAndOffset(JsonNode dateTime) {
+        String text = dateTime.stringValue();
+        return text.substring(11, 16) + text.substring(19);
     }
 
     /** Such as 09:00-09:10. */

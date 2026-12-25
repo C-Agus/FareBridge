@@ -3,16 +3,19 @@ package com.farebridge.planning;
 import com.farebridge.money.Money;
 import com.farebridge.network.StopSummary;
 import com.farebridge.network.TransportMode;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 
-/** One ride of an itinerary, with its fare. The components are the fields of the JSON response. */
+/**
+ * One ride of an itinerary, with its fare. The components are the fields of the JSON response. Each time is local
+ * to its own stop, with its offset from UTC, such as "2027-01-04T09:05:00-05:00" (D22).
+ */
 record Leg(
         OperatorSummary operator,
         TransportMode mode,
         StopSummary from,
         StopSummary to,
-        LocalDateTime departure,
-        LocalDateTime arrival,
+        OffsetDateTime departure,
+        OffsetDateTime arrival,
         Money fare) {
 
     static Leg of(Ride ride, Money fare) {

@@ -11,6 +11,8 @@ import com.farebridge.network.OperatorFare;
 import com.farebridge.network.StopSummary;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -100,9 +102,9 @@ class ItineraryPricerTest extends NetworkTest {
         return new Ride(
                 new OperatorSummary(operatorId, "Any"),
                 BUS,
-                new StopSummary(1, "From", null),
-                new StopSummary(2, "To", null),
-                departure,
-                departure.plusMinutes(15));
+                new StopSummary(1, "From", null, ZoneId.of(EASTERN)),
+                new StopSummary(2, "To", null, ZoneId.of(EASTERN)),
+                departure.atOffset(ZoneOffset.ofHours(-5)),
+                departure.plusMinutes(15).atOffset(ZoneOffset.ofHours(-5)));
     }
 }

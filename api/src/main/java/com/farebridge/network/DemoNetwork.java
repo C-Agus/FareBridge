@@ -43,6 +43,8 @@ class DemoNetwork implements ApplicationRunner {
     /** A fixed date in the past, so that every date a rider can search has a fare. */
     private static final LocalDate FARES_FROM = LocalDate.of(2026, 1, 1);
 
+    private static final String TIME_ZONE = "America/New_York";
+
     private final JdbcClient jdbc;
     private final OperatorRepository operators;
     private final StopRepository stops;
@@ -127,7 +129,7 @@ class DemoNetwork implements ApplicationRunner {
     }
 
     private long stop(String name, String description, double latitude, double longitude) {
-        return stops.save(new NewStop(name, description, latitude, longitude)).id();
+        return stops.save(new NewStop(name, description, latitude, longitude, TIME_ZONE)).id();
     }
 
     private long operator(String name, TransportMode mode, String contactEmail, long fareInCents) {

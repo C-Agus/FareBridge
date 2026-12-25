@@ -25,7 +25,8 @@ class NetworkConstraintsTest extends NetworkTest {
     void insertRows() {
         run("INSERT INTO operators (name, contact_email) VALUES ('City Bus', 'a@b'), ('Van Go', 'c@d')");
         run("INSERT INTO operator_modes VALUES (1, 'BUS'), (1, 'SHUTTLE'), (2, 'VAN')");
-        run("INSERT INTO stops (name, latitude, longitude) VALUES ('A', 90, 180), ('B', -90, -180)");
+        run("INSERT INTO stops (name, latitude, longitude, time_zone) VALUES ('A', 90, 180, 'America/New_York'),"
+                + " ('B', -90, -180, 'America/Chicago')");
         run("INSERT INTO routes (operator_id, mode) VALUES (1, 'BUS')");
     }
 
@@ -83,7 +84,7 @@ class NetworkConstraintsTest extends NetworkTest {
     })
     void rejectsBadStops(String name, String latitude, String longitude, String rejectedBy) {
         assertRejected(
-                "INSERT INTO stops (name, latitude, longitude) VALUES (%s, %s, %s)"
+                "INSERT INTO stops (name, latitude, longitude, time_zone) VALUES (%s, %s, %s, 'America/New_York')"
                         .formatted(name, latitude, longitude),
                 rejectedBy);
     }
@@ -100,10 +101,34 @@ class NetworkConstraintsTest extends NetworkTest {
         "'A', 'By the river ', stops_description_trimmed"
     })
     void rejectsBadStopDescriptions(String name, String description, String rejectedBy) {
-        String insert = "INSERT INTO stops (name, description, latitude, longitude) VALUES (%s, %s, 0, 0)";
+        String insert = "INSERT INTO stops (name, description, latitude, longitude, time_zone)"
+                + " VALUES (%s, %s, 0, 0, 'America/New_York')";
         run(insert.formatted("'A'", "'By the river'"));
 
         assertRejected(insert.formatted(name, description), rejectedBy);
+    }
+
+    /** NET-02, criterion 7. A place that PostgreSQL doesn't know fails with its own error, not a constraint. */
+    @ParameterizedTest
+    @CsvSource(quoteCharacter = '"', value = {
+        "NULL,                 column \"time_zone\"",
+        "'',                   stops_time_zone_is_a_place",
+        "'UTC-5',              stops_time_zone_is_a_place",
+        "'EST',                stops_time_zone_is_a_place",
+        "'Etc/GMT+5',          stops_time_zone_is_a_place",
+        "'America/Foo5',       stops_time_zone_is_a_place",
+        "'America/Willowbend', time zone \"America/Willowbend\" not recognized"
+    })
+    void rejectsBadTimeZones(String timeZone, String rejectedBy) {
+        String insert = "INSERT INTO stops (name, latitude, longitude, time_zone) VALUES ('X', 0, 0, " + timeZone + ")";
+
+        assertThatThrownBy(() -> run(insert)).rootCause().hasMessageContaining(rejectedBy);
+    }
+
+    /** NET-02, criterion 7: V8 had a default for the stops that already existed. A new stop has none. */
+    @Test
+    void aNewStopHasNoDefaultTimeZone() {
+        assertRejected("INSERT INTO stops (name, latitude, longitude) VALUES ('X', 0, 0)", "column \"time_zone\"");
     }
 
     /** NET-03, criterion 3: VAN is a real mode, but another operator's. */

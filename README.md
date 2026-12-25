@@ -7,8 +7,8 @@ append-only ledger that reconciles to the cent.
 **Status:** requirements and design are done (67 requirements in thin, end-to-end slices).
 Slice S0 is done: the three tiers run together locally, the API applies its database migrations, and
 CI checks every pull request. Slice S1 is done: riders can [search for direct trips](#try-a-trip-search) in a
-[demo town](#demo-town), with times, operator and fare. Its times
-assume a town in one time zone; a [time zone per stop](docs/decisions.md) (D21) is decided but not built yet. Built with an AI coding agent (Claude) under human review: every change is an issue, a branch and
+[demo town](#demo-town), with times, operator and fare. Each stop
+has its own time zone, so a trip can cross from one into another. Built with an AI coding agent (Claude) under human review: every change is an issue, a branch and
 a pull request that the owner reviews and merges (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 **Origin:** FareBridge began as a CEN4020 Software Engineering project at Florida State University
@@ -85,21 +85,21 @@ With the stack running and the demo town loaded, open <http://localhost:3000>:
 The search finds direct trips that leave within three hours. **Home to Clinic finds none, at any time**, because it needs
 a transfer, which comes with slice S3.
 
-"Now" and "today" are the town's, wherever you are: the demo town is in the `America/New_York` time zone. To change
-that, set `TOWN_TIME_ZONE` in `.env`.
+"Now" and "today" are those of the stop you leave from, wherever you are. Each time is local to its own stop, and names its
+time zone if a trip crosses into another one. The whole demo town is in `America/New_York`, so you won't see that there.
 
 The page uses the API, whose answers also open in a browser. The stop IDs are the ones a new database gets: Home 1,
 Transfer Stop 2, Campus 3, Library 4, Clinic 5, Riverside 6.
 
 | Address | What it answers |
 |---|---|
-| <http://localhost:3000/api/town> | The town's time zone |
 | <http://localhost:3000/api/stops?name=li> | Stops with "li" in their name: Library, which starts with it, then Clinic |
 | <http://localhost:3000/api/itineraries?from=1&to=3&date=2027-01-04&time=09:00> | Home to Campus on a Monday: six buses |
 | <http://localhost:3000/api/itineraries?from=1&to=5&date=2027-01-04&time=09:00> | Home to Clinic: an empty list |
 | <http://localhost:3000/api/itineraries?from=1&to=1&date=2027-01-04&time=09:00> | An error: the same stop twice |
 
-An itinerary is a list of legs with the fare of each and a total. Money is in whole cents:
+An itinerary is a list of legs with the fare of each and a total. `window` is the three hours that were searched. Times are
+local to their stop, with the offset from UTC: `2027-01-04T09:05:00-05:00` is 9:05 in New York. Money is in whole cents:
 `{"cents":200,"currency":"USD"}` is $2.00. Errors have two fields, a `code` and a `message`.
 
 ### Tests

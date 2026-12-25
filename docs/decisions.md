@@ -437,3 +437,48 @@ The demo stays one town in one time zone (A1), so tests, not the demo, cover a t
 
 Only the backlog changes here. NET-02, NET-04, PLN-01 and PLN-03 are open again until the code follows. It has to come
 before S2b, because bookings store these times. Until then the app uses the town's time zone, as in D20.
+
+## D22 — How time zones per stop are built
+
+*2026-12-25.* **Proposed**, for NET-02, NET-04, PLN-01 and PLN-03, and reviewed in the same pull request. D21 decided what
+the app does. This is how, and the rule for clock changes that D21 left open:
+
+- **A trip that starts in the hour that the clocks skip leaves an hour later, and one in the hour that they repeat leaves
+  the first time.** A 2:30 bus leaves at 3:30 on the night in March, and a 1:30 bus at the first 1:30 in November.
+  **Why:** the trip still runs, exactly once, and a rider who mixes up the two 1:30s is early and not late. Calendars
+  follow [the same rule](https://www.rfc-editor.org/rfc/rfc5545#section-3.3.5), and so does Java. A search for such a time
+  is read in the same way.
+- **One Java class, `TripStart`, turns stored minutes into real times. SQL only narrows down the trips.** **Why:**
+  PostgreSQL chooses the second 1:30 and has its own copy of the time zone data, so two calculations could disagree.
+  **Cost:** the database returns some trips that Java then discards.
+- **PostgreSQL and Java both check a stop's time zone.** The database accepts only names in the regions that are places,
+  such as `America/` and `Europe/`, which excludes `EST` and `Etc/GMT+5`, and only zones that it knows. **Cost:** older
+  names such as `US/Eastern` are refused too, and only Java checks capitals.
+- **Existing stops get `America/New_York`, and new ones have to say theirs.** **Why:** that was the default of
+  `TOWN_TIME_ZONE`, and the demo town is there, so nobody has to delete their local database. **Cost:** a database that used
+  another `TOWN_TIME_ZONE` has to be corrected by hand.
+- **The setting `TOWN_TIME_ZONE` and `GET /api/town` are gone.** Each stop comes with its time zone, so the client knows what
+  time it is there as soon as the rider picks it. **Cost:** without an origin there is no "today", so the date of "Leave at"
+  stays empty until there is one.
+- **Times in the API have their offset from UTC**, such as `2027-01-04T09:05:00-05:00`. **Why:** the first part is what the
+  rider sees, and the whole is an exact moment, so travel time can be calculated and the two 1:30s differ.
+- **The answer to a search says which three hours it covered.** **Why:** on a night when the clocks change, 11:30 PM plus
+  three hours isn't 2:30 AM. This way only the API has to know.
+- **Times name their zone only if two times in the results differ in it**, as "EST" on the screen and "Eastern Standard
+  Time" for screen readers. Then all of them do. **Why:** in a town with one zone it would only be noise.
+- **An error about the past says what time it is at the origin.** **Why:** a rider in another time zone would otherwise be told
+  that a time has passed that hasn't on their own clock.
+- **A search can also send the offset**, which says which 1:30 is meant on the night when the clocks go back. The client
+  sends it for "leave now" and "Search three hours later", where it knows it. **Why:** otherwise "leave now" in the second
+  1:50 would list buses that have left, and miss those of the last hour. **Known limit:** a rider who types 1:30 with
+  "Leave at" gets the first one.
+- **The date that "Leave at" fills in follows the origin**, until the rider enters one. **Why:** it means "today", and that
+  can be another day at another stop.
+- **A stop's error is part of its field's label. The errors of the date and time are in live regions above them.** **Why:**
+  the owner's check with Orca heard an error twice. Orca reads a field's description with the field, and again because it has
+  just changed. A label is read once, except on a date or time, where the browser puts another field inside, for the month
+  or hour, with the same label. A live region is read once, right after the field. It is announced again after each
+  attempt and each time the rider comes back to the field. Orca ignores a text equal to the last one it announced, so
+  every second one ends in a space that isn't read. As a description added after the rider leaves, the error was read on
+  each part of the date: month, day, year and picker. **Cost:** two patterns, and code that
+  counts announcements. Only Orca was tested.

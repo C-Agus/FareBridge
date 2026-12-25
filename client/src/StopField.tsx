@@ -102,18 +102,11 @@ export function StopField(props: {
 
   const description = value.stop?.description
   const hinted = value.text === ''
-  const describedBy = [error && `${id}-error`, hinted && `${id}-hint`, description && `${id}-description`].filter(Boolean).join(' ')
+  const describedBy = [hinted && `${id}-hint`, description && `${id}-description`].filter(Boolean).join(' ')
 
   return (
     <div className="field">
-      <label htmlFor={id}>
-        {label} <Required />
-      </label>
-      {error && (
-        <p className="field-error" id={`${id}-error`}>
-          {error}
-        </p>
-      )}
+      <FieldLabel htmlFor={id} text={label} error={error} />
       <div className="combobox">
         <input
           id={id}
@@ -197,9 +190,17 @@ function suggestionsFor(query: string, latest: Suggestions): Suggestions {
   return stops.length > 0 ? { kind: 'found', query, stops } : NONE_YET
 }
 
-/** In words, because not every screen reader says that a combobox is required: Orca doesn't. */
-export function Required() {
-  return <span className="required">(required)</span>
+/**
+ * "(required)" is in words, because not every screen reader says that a combobox is required: Orca doesn't. The error
+ * is part of the label, because Orca reads one in aria-describedby twice: with the field, and as a change to it.
+ */
+export function FieldLabel({ htmlFor, text, error }: { htmlFor: string; text: string; error?: string | undefined }) {
+  return (
+    <label htmlFor={htmlFor}>
+      {text} <span className="required">(required)</span>
+      {error && <span className="field-error"> {error}</span>}
+    </label>
+  )
 }
 
 /** Always on the page, because screen readers only announce changes to a live region that already exists. */

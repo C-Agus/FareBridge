@@ -46,7 +46,7 @@ public class RouteRepository {
     @Transactional(readOnly = true)
     public Optional<Route> findById(long id) {
         List<Stop> stopsInOrder = jdbc.sql("""
-                        SELECT s.id, s.name, s.description, s.latitude, s.longitude
+                        SELECT s.*
                         FROM route_stops rs JOIN stops s ON s.id = rs.stop_id
                         WHERE rs.route_id = :id
                         ORDER BY rs.position""")

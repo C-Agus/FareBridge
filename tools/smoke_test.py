@@ -22,9 +22,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = "http://127.0.0.1:13000"
-# The empty values override a local .env, so that docker-compose.yml's own defaults are tested.
-ENV = {**os.environ, "WEB_PORT": "13000", "API_PORT": "18080", "DB_PORT": "15432", "LOAD_DEMO_NETWORK": "",
-       "TOWN_TIME_ZONE": ""}
+# The empty value overrides a local .env, so that docker-compose.yml's own defaults are tested.
+ENV = {**os.environ, "WEB_PORT": "13000", "API_PORT": "18080", "DB_PORT": "15432", "LOAD_DEMO_NETWORK": ""}
 DEMO_OPERATORS = ["Lantern Van", "Pebble Shuttle", "Willowbend Bus"]
 
 
@@ -74,11 +73,9 @@ def is_home_page(answer: tuple[int, str]) -> bool:
 
 
 def suggests_library_and_clinic(answer: tuple[int, str]) -> bool:
-    return answer[0] == 200 and [s["name"] for s in json.loads(answer[1])["stops"]] == ["Library", "Clinic"]
-
-
-def is_in_the_demo_time_zone(answer: tuple[int, str]) -> bool:
-    return answer[0] == 200 and json.loads(answer[1]) == {"timeZone": "America/New_York"}
+    """With their time zones, from which the web client works out what time it is there."""
+    return answer[0] == 200 and [(s["name"], s["timeZone"]) for s in json.loads(answer[1])["stops"]] == [
+        ("Library", "America/New_York"), ("Clinic", "America/New_York")]
 
 
 def stop_id(name: str) -> int:
@@ -94,9 +91,11 @@ def finds_the_buses_to_campus(answer: tuple[int, str]) -> bool:
     """Six buses, the 9:05 first, with the fare as whole cents."""
     if answer[0] != 200:
         return False
-    itineraries = json.loads(answer[1])["itineraries"]
-    return (len(itineraries) == 6 and itineraries[0]["legs"][0]["departure"] == "2027-01-04T09:05:00"
-            and itineraries[0]["legs"][0]["arrival"] == "2027-01-04T09:32:00"
+    result = json.loads(answer[1])
+    itineraries = result["itineraries"]
+    return (result["window"] == {"from": "2027-01-04T09:00:00-05:00", "until": "2027-01-04T12:00:00-05:00"}
+            and len(itineraries) == 6 and itineraries[0]["legs"][0]["departure"] == "2027-01-04T09:05:00-05:00"
+            and itineraries[0]["legs"][0]["arrival"] == "2027-01-04T09:32:00-05:00"
             and itineraries[0]["total"] == {"cents": 200, "currency": "USD"})
 
 
@@ -138,8 +137,7 @@ def main() -> int:
         expect("FND-01.2  the home page and its script are served", "/", is_home_page, 10)
         expect_demo_operators(30)
         # The requests that the web client makes for the search in the README, in the same order.
-        expect("PLN-01    the town has a time zone", "/api/town", is_in_the_demo_time_zone, 10)
-        expect("PLN-02    the demo stops are suggested", "/api/stops?name=li", suggests_library_and_clinic, 10)
+        expect("PLN-02    the demo stops are suggested, with their time zones", "/api/stops?name=li", suggests_library_and_clinic, 10)
         search = f"/api/itineraries?from={stop_id('Home')}&to={stop_id('Campus')}&date=2027-01-04&time=09:00"
         expect("PLN-03    a search from Home to Campus finds the buses", search, finds_the_buses_to_campus, 10)
         compose("stop", "api")

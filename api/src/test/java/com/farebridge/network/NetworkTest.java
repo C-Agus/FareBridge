@@ -19,6 +19,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 @Import(NetworkTest.TemporaryDatabase.class)
 public abstract class NetworkTest {
 
+    protected static final String EASTERN = "America/New_York";
+    protected static final String CENTRAL = "America/Chicago";
+
     @Autowired
     protected JdbcClient jdbc;
 
@@ -52,7 +55,11 @@ public abstract class NetworkTest {
     }
 
     protected long stop(String name) {
-        return stops.save(new NewStop(name, null, 30.44, -84.28)).id();
+        return stop(name, EASTERN);
+    }
+
+    protected long stop(String name, String timeZone) {
+        return stops.save(new NewStop(name, null, 30.44, -84.28, timeZone)).id();
     }
 
     /** Spring closes the database, which drops it, when the tests are over. */
