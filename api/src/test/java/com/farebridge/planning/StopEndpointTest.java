@@ -58,15 +58,15 @@ class StopEndpointTest extends ApiTest {
         assertThat(response.body()).isEqualTo("{\"stops\":[]}");
     }
 
-    /** PLN-02, criterion 3 (API half): the ID, name and description of each stop, and nothing else. */
+    /** PLN-02, criterion 3 (API half): the ID, name, description and time zone of each stop, and nothing else. */
     @Test
     void stopsWithTheSameNameHaveTheirDescriptions() {
-        stops.save(new NewStop("Main St", "Northbound side", 30, -84));
-        stops.save(new NewStop("Main St", null, 30, -84));
+        stops.save(new NewStop("Main St", "Northbound side", 30, -84, CENTRAL));
+        stops.save(new NewStop("Main St", null, 30, -84, EASTERN));
 
         assertThat(get("/api/stops?name=main").body()).isEqualTo("""
-                {"stops":[{"id":2,"name":"Main St","description":null},\
-                {"id":1,"name":"Main St","description":"Northbound side"}]}""");
+                {"stops":[{"id":2,"name":"Main St","description":null,"timeZone":"America/New_York"},\
+                {"id":1,"name":"Main St","description":"Northbound side","timeZone":"America/Chicago"}]}""");
     }
 
     /** PLN-02: characters that mean something in SQL are ordinary text. */

@@ -4,7 +4,6 @@ import com.farebridge.web.BadRequestException;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.util.List;
 import java.util.regex.Pattern;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -23,13 +22,11 @@ class ItineraryController {
         this.tripSearch = tripSearch;
     }
 
-    /** An empty list if no trip matches, which is not an error (PLN-06). */
-    record SearchResult(List<Itinerary> itineraries) {}
-
+    /** The date and time are local to the origin (PLN-01). */
     @GetMapping("/api/itineraries")
     SearchResult search(
             @RequestParam long from, @RequestParam long to, @RequestParam String date, @RequestParam String time) {
-        return new SearchResult(tripSearch.search(from, to, parseDate(date).atTime(parseTime(time))));
+        return tripSearch.search(from, to, parseDate(date).atTime(parseTime(time)));
     }
 
     // The patterns also refuse what Java accepts but a rider can't mean here, such as year +999999999, and a

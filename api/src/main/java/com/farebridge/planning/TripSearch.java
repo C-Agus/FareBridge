@@ -5,6 +5,7 @@ import com.farebridge.network.StopRepository;
 import com.farebridge.web.BadRequestException;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZonedDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -31,21 +32,30 @@ class TripSearch {
     }
 
     /**
-     * Itineraries that depart within three hours of the time, both ends included. Empty if there are none.
+     * Itineraries that depart within three hours of the time, both ends included.
      *
-     * @param time local to the town. The caller always says when: the server's clock runs in another zone.
+     * @param time local to the origin. The caller always says when: the server's clock runs in another zone. A
+     *     time that the clocks skip counts as an hour later. If they repeat it, the first one counts, so that no
+     *     trip is missed.
      */
-    List<Itinerary> search(long fromStopId, long toStopId, LocalDateTime time) {
+    SearchResult search(long fromStopId, long toStopId, LocalDateTime time) {
         if (fromStopId == toStopId) {
             throw new BadRequestException("SAME_STOP", "The origin and the destination are the same stop");
         }
         Stop from = findStop(fromStopId);
         Stop to = findStop(toStopId);
-        return rides.findDirect(from, to, time, time.plus(WINDOW)).stream()
+        SearchWindow window = windowFrom(time.atZone(from.timeZone()));
+        List<Itinerary> itineraries = rides.findDirect(from, to, window).stream()
                 .map(ride -> pricer.price(List.of(ride)))
                 .flatMap(Optional::stream)
                 .sorted(BEST_FIRST)
                 .toList();
+        return new SearchResult(window, itineraries);
+    }
+
+    /** Three real hours, also on a night when the clocks change. */
+    private static SearchWindow windowFrom(ZonedDateTime start) {
+        return new SearchWindow(start.toOffsetDateTime(), start.plus(WINDOW).toOffsetDateTime());
     }
 
     private Stop findStop(long id) {

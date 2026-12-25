@@ -18,9 +18,9 @@ class ItineraryPricer {
     }
 
     /**
-     * Uses the fare in force on the date the rider boards each ride, also if the trip started the day before.
-     * Empty if any operator has no fare on that date: without a price the itinerary can't be sold, and it
-     * must never look free (D19).
+     * Uses the fare in force on the date the rider boards each ride, in the local time of that stop, also if the
+     * trip started the day before. Empty if any operator has no fare on that date: without a price the itinerary
+     * can't be sold, and it must never look free (D19).
      */
     Optional<Itinerary> price(List<Ride> rides) {
         List<Leg> legs = new ArrayList<>();

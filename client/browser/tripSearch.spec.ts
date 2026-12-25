@@ -1,42 +1,42 @@
 import AxeBuilder from '@axe-core/playwright'
 import { type Page, expect, test } from '@playwright/test'
 import type { Itinerary, Stop } from '../src/api'
-import { CAMPUS, HOME, TEN_STOPS, suggest, trip } from '../src/testApi'
+import { CAMPUS, HOME, PENSACOLA, TEN_STOPS, answer, suggest, trip } from '../src/testApi'
 
 const LONG = 'Llanfair'.repeat(25)
-const LONG_STOP: Stop = { id: 9, name: LONG, description: LONG }
+const LONG_STOP: Stop = { id: 99, name: LONG, description: LONG, timeZone: 'America/New_York' }
 
 const TRIPS = [
-  trip('2027-01-04T09:05:00', '2027-01-04T09:32:00'),
-  trip('2027-01-04T23:50:00', '2027-01-05T00:17:00', 12345),
+  trip('2027-01-04T09:05:00-05:00', '2027-01-04T09:32:00-05:00'),
+  trip('2027-01-04T23:50:00-05:00', '2027-01-05T00:17:00-05:00', 12345),
 ]
 
-let answer: { status: number; json: unknown }
+let found: Itinerary[]
+let failure: { status: number; json: unknown } | null
 let searches: string[]
 
 const answerWith = (itineraries: Itinerary[]) => {
-  answer = { status: 200, json: { itineraries } }
+  found = itineraries
 }
 
 test.beforeEach(async ({ page }) => {
   searches = []
+  failure = null
   answerWith(TRIPS)
-  // 10:30 on Monday in the town, and already Tuesday on the device.
+  // 10:30 on Monday at Home, 9:30 in Pensacola, and already Tuesday on the device.
   await page.clock.setFixedTime('2027-01-04T15:30:00Z')
   await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url())
     switch (url.pathname) {
       case '/api/health':
         return route.fulfill({ json: { status: 'UP' } })
-      case '/api/town':
-        return route.fulfill({ json: { timeZone: 'America/New_York' } })
       case '/api/stops': {
         const name = url.searchParams.get('name') ?? ''
         return route.fulfill({ json: { stops: name === 'long' ? [LONG_STOP, ...TEN_STOPS] : suggest(name) } })
       }
       default:
         searches.push(url.search)
-        return route.fulfill(answer)
+        return route.fulfill(failure ?? { json: answer(url.searchParams, found) })
     }
   })
   await page.goto('/')
@@ -76,13 +76,29 @@ const STATES: Record<string, (page: Page) => Promise<void>> = {
   },
   'form errors': async (page) => {
     await page.getByLabel('Leave at').check()
-    await page.getByLabel('Date').fill('2027-01-03')
     await page.getByRole('button', { name: 'Find trips' }).click()
     await expect(page.locator('.field-error')).toHaveCount(4)
+  },
+  'a time that has passed at a stop with a long name': async (page) => {
+    await pick(page, 'From', 'long')
+    await page.getByLabel('Leave at').check()
+    await page.getByLabel('Time').fill('09:00')
+    await page.getByRole('button', { name: 'Find trips' }).click()
+    await expect(page.getByText('it’s 10:30 AM')).toBeVisible()
   },
   results: async (page) => {
     await searchHomeToCampus(page)
     await expect(page.getByRole('heading', { name: '2 direct trips found' })).toBeVisible()
+  },
+  'results in two time zones': async (page) => {
+    answerWith([
+      trip('2027-01-04T11:05:00-05:00', '2027-01-04T12:05:00-06:00', 200, HOME, PENSACOLA),
+      trip('2027-01-04T22:50:00-05:00', '2027-01-05T00:20:00-06:00', 200, HOME, PENSACOLA),
+    ])
+    await pick(page, 'From', 'Home')
+    await pick(page, 'To', 'Pensacola')
+    await page.getByRole('button', { name: 'Find trips' }).click()
+    await expect(page.locator('.legs').getByText('12:05 PM CST')).toBeVisible()
   },
   'no results': async (page) => {
     answerWith([])
@@ -90,7 +106,7 @@ const STATES: Record<string, (page: Page) => Promise<void>> = {
     await expect(page.getByRole('heading', { name: 'No direct trips found' })).toBeVisible()
   },
   'a failed search': async (page) => {
-    answer = { status: 500, json: { code: 'INTERNAL_SERVER_ERROR', message: 'Something went wrong on our side' } }
+    failure = { status: 500, json: { code: 'INTERNAL_SERVER_ERROR', message: 'Something went wrong on our side' } }
     await searchHomeToCampus(page)
     await expect(page.getByRole('heading', { name: 'The search didn’t work' })).toBeVisible()
   },
@@ -212,9 +228,16 @@ test('NFR-07, criterion 3: after a mistake, the keyboard is at the first field t
   expect(await focused(page)).toBe('From (required)')
 })
 
-test('PLN-01, criterion 3: "leave now" is the time in the town, not on the device', async ({ page }) => {
+test('PLN-01, criterion 3: "leave now" is the time at the origin, not on the device', async ({ page }) => {
   await searchHomeToCampus(page)
   await expect.poll(() => searches).toEqual(['?from=1&to=3&date=2027-01-04&time=10%3A30'])
+})
+
+test('PLN-01, criterion 3: "leave now" from a stop in another time zone is the time there', async ({ page }) => {
+  await pick(page, 'From', 'Pensacola')
+  await pick(page, 'To', 'Home')
+  await page.getByRole('button', { name: 'Find trips' }).click()
+  await expect.poll(() => searches).toEqual(['?from=9&to=1&date=2027-01-04&time=09%3A30'])
 })
 
 test('PLN-03: results come into view', async ({ page }) => {

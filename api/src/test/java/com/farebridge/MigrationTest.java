@@ -62,6 +62,30 @@ class MigrationTest {
         assertThat(history("version || ' ' || checksum || ' ' || installed_on")).isEqualTo(before);
     }
 
+    /** NET-02: V8 gives the stops of an existing database the time zone that the whole town had until then. */
+    @Test
+    void stopsSavedBeforeTimeZonesExistedGetTheTownsTimeZone() throws Exception {
+        Flyway.configure()
+                .dataSource(database.url(), TestDatabase.USER, TestDatabase.PASSWORD)
+                .locations(MIGRATIONS)
+                .target("7")
+                .load()
+                .migrate();
+        try (var connection = database.connect();
+                var statement = connection.createStatement()) {
+            statement.execute("INSERT INTO stops (name, latitude, longitude) VALUES ('Home', 30.44, -84.32)");
+        }
+
+        startAndStopApi();
+
+        try (var connection = database.connect();
+                var statement = connection.createStatement();
+                ResultSet stop = statement.executeQuery("SELECT time_zone FROM stops WHERE name = 'Home'")) {
+            assertThat(stop.next()).isTrue();
+            assertThat(stop.getString("time_zone")).isEqualTo("America/New_York");
+        }
+    }
+
     /**
      * Starts the API with its own configuration, plus any extra arguments, and returns the schema
      * version it ended up on. Throws if the API fails to start.

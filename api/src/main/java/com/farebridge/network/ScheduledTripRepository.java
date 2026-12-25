@@ -65,7 +65,7 @@ public class ScheduledTripRepository {
     }
 
     /**
-     * The route's trips that start on the date, earliest first. A trip that started the day before and is
+     * The route's trips that start on the date, in the time zone of its first stop, earliest first. A trip that started the day before and is
      * still running after midnight belongs to the day before, so it isn't included.
      */
     public List<ScheduledTrip> findByRouteAndDate(long routeId, LocalDate date) {

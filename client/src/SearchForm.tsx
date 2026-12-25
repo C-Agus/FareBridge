@@ -8,7 +8,7 @@ const SLOW_SEARCH_MS = 700
 export function SearchForm(props: {
   form: Form
   errors: FormErrors
-  /** Today in the town, or undefined while its time zone isn't known. */
+  /** Today at the origin, or undefined while there is none. */
   today: string | undefined
   searching: boolean
   fieldRef: (name: FieldName) => Ref<HTMLInputElement>
@@ -54,7 +54,7 @@ export function SearchForm(props: {
               type="radio"
               name="leave"
               checked={form.leave === 'at'}
-              onChange={() => onChange({ leave: 'at', date: form.date || (today ?? '') })}
+              onChange={() => onChange({ leave: 'at' })}
             />
             Leave at
           </label>

@@ -10,7 +10,7 @@ export default defineConfig({
   reporter: 'list',
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
-    // Not the town's zone, so a mix-up of the two makes a test fail.
+    // Not the zone of any stop, so a mix-up of the two makes a test fail.
     timezoneId: 'Asia/Tokyo',
     locale: 'en-US',
   },

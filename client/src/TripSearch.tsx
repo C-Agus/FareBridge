@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { type Outcome, Results } from './Results'
 import { SearchForm } from './SearchForm'
-import { ApiFailure, fetchItineraries, fetchTimeZone } from './api'
+import { ApiFailure, fetchItineraries } from './api'
+import { nowIn } from './localTime'
 import { EMPTY_FORM, type FieldName, type FormErrors, type Search, type SearchForm as Form, findErrors } from './search'
-import { townNow } from './townTime'
 
 const FIELD_ORDER: FieldName[] = ['from', 'to', 'date', 'time']
 
@@ -12,32 +12,31 @@ const FIELD_ORDER: FieldName[] = ['from', 'to', 'date', 'time']
 export function TripSearch() {
   const [form, setForm] = useState(EMPTY_FORM)
   const [errors, setErrors] = useState<FormErrors>({})
-  const [timeZone, setTimeZone] = useState<string | null>(null)
   const [searching, setSearching] = useState(false)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const inputs = useRef<Partial<Record<FieldName, HTMLInputElement | null>>>({})
   const lastRequest = useRef<AbortController | null>(null)
 
-  useEffect(() => {
-    const request = new AbortController()
-    fetchTimeZone(request.signal).then(setTimeZone, () => {
-      // Already logged. The search asks again, and tells the rider if that fails too.
-    })
-    return () => request.abort()
-  }, [])
-
   function change(changes: Partial<Form>) {
     // Its results would take the focus away while the rider is typing.
     lastRequest.current?.abort()
     setSearching(false)
-    setForm((current) => ({ ...current, ...changes }))
-    // An error disappears when its field is changed. The two stops share one, and so do the date and time.
+    setForm((current) => {
+      const next = { ...current, ...changes }
+      // Starts at today, which is only known once there is an origin.
+      if ((changes.leave || changes.from) && next.leave === 'at' && next.date === '') next.date = todayAt(next) ?? ''
+      return next
+    })
+    // An error disappears when its field is changed. The two stops share one, and so do the date and time. The
+    // origin decides what has passed.
     setErrors((current) => {
       const remaining = { ...current }
       if (changes.from) delete remaining.from
       if (changes.from || changes.to) delete remaining.to
-      if (changes.leave || changes.date !== undefined) delete remaining.date
-      if (changes.leave || changes.date !== undefined || changes.time !== undefined) delete remaining.time
+      if (changes.from || changes.leave || changes.date !== undefined) delete remaining.date
+      if (changes.from || changes.leave || changes.date !== undefined || changes.time !== undefined) {
+        delete remaining.time
+      }
       return remaining
     })
   }
@@ -57,7 +56,7 @@ export function TripSearch() {
     lastRequest.current = request
     setSearching(false)
 
-    if (refuse(findErrors(submitted, timeZone === null ? null : townNow(timeZone)))) return
+    if (refuse(findErrors(submitted))) return
     const { from, to } = submitted
     if (from.stop === null || to.stop === null) return // Refused above.
 
@@ -69,20 +68,14 @@ export function TripSearch() {
 
     setSearching(true)
     try {
-      const zone = timeZone ?? (await fetchTimeZone(request.signal))
-      setTimeZone(zone)
-      const now = townNow(zone)
-      if (timeZone === null && !request.signal.aborted && refuse(findErrors(submitted, now))) {
-        setSearching(false)
-        return
-      }
-      const when = submitted.leave === 'now' ? now : { date: submitted.date, time: submitted.time }
+      const when =
+        submitted.leave === 'now' ? nowIn(from.stop.timeZone) : { date: submitted.date, time: submitted.time }
       const search: Search = { from: from.stop, to: to.stop, when }
-      const itineraries = await fetchItineraries(
+      const result = await fetchItineraries(
         { from: search.from.id, to: search.to.id, date: when.date, time: when.time },
         request.signal,
       )
-      finish({ kind: 'answered', search, itineraries })
+      finish({ kind: 'answered', search, result })
     } catch (error) {
       if (!(error instanceof ApiFailure)) console.error('The search failed unexpectedly', error)
       finish({ kind: 'failed', message: messageFor(error) })
@@ -107,7 +100,7 @@ export function TripSearch() {
       <SearchForm
         form={form}
         errors={errors}
-        today={timeZone === null ? undefined : townNow(timeZone).date}
+        today={todayAt(form)}
         searching={searching}
         fieldRef={(name) => (input) => {
           inputs.current[name] = input
@@ -124,6 +117,11 @@ export function TripSearch() {
       </div>
     </div>
   )
+}
+
+/** The date at the origin, if there is one. */
+function todayAt(form: Form): string | undefined {
+  return form.from.stop === null ? undefined : nowIn(form.from.stop.timeZone).date
 }
 
 /** Omit on each member of a union, instead of on what they have in common. */

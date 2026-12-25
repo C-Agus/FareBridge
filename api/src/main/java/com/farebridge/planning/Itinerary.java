@@ -2,7 +2,7 @@ package com.farebridge.planning;
 
 import com.farebridge.money.Money;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 /** One way to get from origin to destination: its legs in travel order. For now there is always one (PLN-04). */
@@ -21,11 +21,11 @@ record Itinerary(List<Leg> legs) {
         return legs.stream().map(Leg::fare).reduce(Money::plus).orElseThrow();
     }
 
-    LocalDateTime departure() {
+    OffsetDateTime departure() {
         return legs.getFirst().departure();
     }
 
-    LocalDateTime arrival() {
+    OffsetDateTime arrival() {
         return legs.getLast().arrival();
     }
 }

@@ -17,11 +17,10 @@ the owner (`C-Agus`) decides scope, reviews every PR and merges.
 
 ## Current state
 Slice S0 is done: local stack (FND-01), migrations (FND-02), CI (FND-03) and the PR process (FND-04).
-Slice S1 works for a town in one time zone: the rider's home page finds stops and direct trips (PLN-01 to PLN-03, PLN-05, PLN-06, NFR-07,
+Slice S1 is done: the rider's home page finds stops and direct trips (PLN-01 to PLN-03, PLN-05, PLN-06, NFR-07,
 NFR-09) in a stored network (NET-01 to NET-05), and `docker compose up` loads a demo town (NET-06, `DemoNetwork`).
-Endpoints: `GET /api/town`, `GET /api/stops`, `GET /api/itineraries`. Transfers come with PLN-04 (S3).
-D21 then reopened NET-02, NET-04, PLN-01 and PLN-03: each stop gets its own time zone, which replaces the town's. It isn't
-built yet, and has to be before S2b, because bookings store local times and the travel date (BKG-03, BKG-05). Next: S2a.
+Endpoints: `GET /api/stops`, `GET /api/itineraries`. Transfers come with PLN-04 (S3).
+Each stop has its own time zone (D21, D22). The demo town has only one, so tests cover trips across zones. Next: S2a.
 Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5 (S2 was split in D9); MVP = S0 through S3. Build S2c right after S2b: until S2c lands, confirmed
 bookings have no ledger entries.
 
@@ -65,16 +64,20 @@ loads only with `farebridge.load-demo-network` on (D16).
 - Errors are always `ApiError`: a `code` and a `message` (NFR-09). For bad input to an endpoint, throw
   `BadRequestException`; its message reaches the client. Anything unexpected becomes a 500 without details, which are
   in the log. No endpoint saves data yet, so `ValidationException` isn't mapped: the first one that does must do it.
-- The API never asks its own clock what "now" is: it runs in UTC, and times are local to the town (D14, D19).
+- The API never asks its own clock what "now" is: it runs in UTC, and times are local to a stop (D19, D21).
   Checkout will be the exception: it must refuse a trip that has left, by comparing exact moments (BKG-01, BKG-02, D21).
-- The client works out "now" from the device's clock and the town's time zone, `farebridge.town-time-zone`, which it
-  gets from `GET /api/town` (D20). D21 replaces this with a time zone per stop, not built yet.
+- Stored trip minutes start in the time zone of the route's first stop, and then count real minutes (NET-04). Only
+  `TripStart` turns them into real times. Don't do it in SQL: PostgreSQL has another rule for the hour that clocks repeat (D22).
+- A time in JSON is local to its own stop and has its offset, such as `2027-01-04T09:05:00-05:00`. Compare moments, not
+  local times. There is no setting for a time zone: the one for the whole platform comes with SET-01 (S2b, D21).
 - Endpoint tests extend `ApiTest`, which sends real HTTP requests.
 
 ## Client conventions
 - Every request goes through `api.ts`, which checks the shape of the reply and throws an `ApiFailure` with a message for
   the rider. The API's own message is shown only if the reply is an `ApiError`.
-- Town dates and times stay text (`townTime.ts`). Never use a `Date` in the device's time zone. Money is formatted by
+- Dates and times on the clock at a stop stay text (`localTime.ts`). Never use a `Date` in the device's time zone. "Now" is
+  the device's clock in the time zone of the origin (PLN-01). Travel time is the difference between two of the API's times
+  with their offsets, never between two local times. Money is formatted by
   `formatMoney`, without floating point.
 - Plain CSS in `styles.css`, with the colours as variables.
 - For screen readers: say "(required)" in the label, announce changes with `aria-live="polite"` and not `role="status"`
