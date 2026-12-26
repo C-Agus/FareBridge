@@ -82,7 +82,7 @@ public class UserRepository {
     }
 
     /** People don't type an address the same way each time. */
-    private static String normalize(String email) {
+    static String normalize(String email) {
         return email.strip().toLowerCase(Locale.ROOT);
     }
 

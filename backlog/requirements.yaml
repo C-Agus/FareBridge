@@ -1,4 +1,4 @@
-# Product backlog — elicitation pass 8
+# Product backlog — elicitation pass 9
 #
 # Single source of truth for the backlog. docs/backlog.md, docs/dependencies.md
 # and backlog/backlog.csv are generated from this file by tools/build_backlog.py.
@@ -6,8 +6,8 @@
 
 meta:
   project: FareBridge
-  pass: 8
-  date: 2026-12-24
+  pass: 9
+  date: 2026-12-26
   product_owner: Agustin Camus
 
 # Thin slices: each one is a demoable, end-to-end increment (React UI -> Spring Boot API -> Postgres).
@@ -1229,13 +1229,15 @@ requirements:
     size: S
     statement: >
       After 10 failed sign-in attempts for the same email address within 15 minutes, the system shall refuse
-      further attempts for that address for 15 minutes, whether or not an account with it exists.
+      further attempts for that address for 15 minutes, whether or not an account with it exists. A successful
+      sign-in sets the count back to zero.
     depends_on: [ACC-02]
     acceptance:
       - Given 10 failed attempts for an email address within 15 minutes, when another is made with the correct password, then it is refused with a message to try again later.
       - Given a refused address, when 15 minutes have passed, then the correct password signs the user in.
       - Given an email address without an account, when the same number of attempts fail, then the response is the same as for a registered one.
       - Given a user who is already signed in, when attempts for their address are refused, then their session keeps working.
+      - Given 9 failed attempts followed by a successful sign-in, when up to 9 more attempts fail, then the correct password still signs the user in.
 
   - id: NFR-11
     title: Sessions expire
