@@ -1,4 +1,4 @@
-package com.farebridge.network;
+package com.farebridge.validation;
 
 import java.util.List;
 
@@ -16,7 +16,7 @@ public class ValidationException extends RuntimeException {
         return problems;
     }
 
-    static void throwIfAny(List<String> problems) {
+    public static void throwIfAny(List<String> problems) {
         if (!problems.isEmpty()) {
             throw new ValidationException(problems);
         }

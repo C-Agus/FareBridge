@@ -1,5 +1,6 @@
 package com.farebridge;
 
+import com.farebridge.accounts.Role;
 import com.farebridge.network.NetworkTest;
 import java.io.IOException;
 import java.net.Socket;
@@ -9,6 +10,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -58,6 +60,26 @@ public abstract class ApiTest extends NetworkTest {
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** A browser that nobody has used yet. */
+    protected TestBrowser newBrowser() {
+        return new TestBrowser("http://localhost:" + port);
+    }
+
+    /** A browser in which a new user with this role is signed in. The role counts from the next request on. */
+    protected TestBrowser signedIn(Role role) {
+        TestBrowser browser = newBrowser();
+        String email = role.name().toLowerCase(Locale.ROOT) + "@example.com";
+        HttpResponse<String> response = browser.register("Sam", email, TestBrowser.PASSWORD);
+        if (response.statusCode() != 201) {
+            throw new IllegalStateException("Could not register: " + response.body());
+        }
+        jdbc.sql("UPDATE users SET role = :role WHERE email = :email")
+                .param("role", role.name())
+                .param("email", email)
+                .update();
+        return browser;
     }
 
     protected JsonNode parse(HttpResponse<String> response) {

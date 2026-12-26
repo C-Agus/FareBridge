@@ -9,9 +9,22 @@ spring:
     hikari:
       # Must stay below the client's 5 s timeout, so a lost database is reported as DOWN.
       connection-timeout: 3000
+      data-source-properties:
+        # Otherwise PostgreSQL's errors, and so our log, contain the values of the row that was refused (NFR-01).
+        logServerErrorDetail: false
   flyway:
     # Fail on a misnamed script instead of silently skipping it.
     validate-migration-naming: true
+  session:
+    jdbc:
+      # Flyway creates the session tables (V10), so that every table has the same history (D11).
+      initialize-schema: never
+    servlet:
+      # Not for the error page: if the sessions can't be read, that would fail again, in Tomcat's own format (NFR-09).
+      filter-dispatcher-types: request, async
+  mvc:
+    # Nothing listens to these events, and each one looks up who is signed in, even for a public endpoint.
+    publish-request-handled-events: false
 
 # Spring Boot's built-in health endpoint, served at /api/health. It checks the database too.
 # Only "health" is exposed, and only its status, so it reveals nothing about the internals.
@@ -24,6 +37,12 @@ management:
   endpoint:
     health:
       show-details: never
+
+logging:
+  level:
+    # When debugging, these would log the text that made a request's JSON invalid, which can be a password (NFR-01).
+    org.springframework.web.method.HandlerMethod: info
+    org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver: info
 
 farebridge:
   # Loads the fictional demo town at startup, if the network is empty (NET-06). docker-compose.yml turns it on.

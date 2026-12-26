@@ -1,5 +1,7 @@
 package com.farebridge.network;
 
+import com.farebridge.validation.NameRule;
+import com.farebridge.validation.ValidationException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.ZoneId;

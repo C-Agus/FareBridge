@@ -8,7 +8,8 @@ append-only ledger that reconciles to the cent.
 Slice S0 is done: the three tiers run together locally, the API applies its database migrations, and
 CI checks every pull request. Slice S1 is done: riders can [search for direct trips](#try-a-trip-search) in a
 [demo town](#demo-town), with times, operator and fare. Each stop
-has its own time zone, so a trip can cross from one into another. Built with an AI coding agent (Claude) under human review: every change is an issue, a branch and
+has its own time zone, so a trip can cross from one into another. Slice S2a is in progress: the API has accounts, sessions
+and roles, and the screens for them come next. Built with an AI coding agent (Claude) under human review: every change is an issue, a branch and
 a pull request that the owner reviews and merges (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 **Origin:** FareBridge began as a CEN4020 Software Engineering project at Florida State University
@@ -101,6 +102,7 @@ Transfer Stop 2, Campus 3, Library 4, Clinic 5, Riverside 6.
 An itinerary is a list of legs with the fare of each and a total. `window` is the three hours that were searched. Times are
 local to their stop, with the offset from UTC: `2027-01-04T09:05:00-05:00` is 9:05 in New York. Money is in whole cents:
 `{"cents":200,"currency":"USD"}` is $2.00. Errors have two fields, a `code` and a `message`.
+Any other address answers `NOT_SIGNED_IN` until you sign in, even one that doesn't exist.
 
 ### Tests
 

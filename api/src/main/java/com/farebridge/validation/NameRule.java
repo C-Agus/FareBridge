@@ -1,14 +1,14 @@
-package com.farebridge.network;
+package com.farebridge.validation;
 
 import java.util.List;
 
-/** The rule that operator and stop names share. */
-final class NameRule {
+/** The rule that the names of operators, stops and people share. */
+public final class NameRule {
 
     private NameRule() {}
 
     /** Adds a problem if the name can't be stored. {@code owner} starts the message, such as "A stop". */
-    static void check(String owner, String name, List<String> problems) {
+    public static void check(String owner, String name, List<String> problems) {
         if (name == null || name.isBlank()) {
             problems.add(owner + " needs a name");
         } else if (name.indexOf('\0') >= 0) {

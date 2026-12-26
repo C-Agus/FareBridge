@@ -45,7 +45,7 @@ public abstract class NetworkTest {
     void emptyTables() {
         jdbc.sql("""
                         TRUNCATE operators, operator_modes, stops, routes, route_stops, scheduled_trips, stop_times,
-                            operator_fares
+                            operator_fares, users, spring_session, spring_session_attributes
                         RESTART IDENTITY""")
                 .update();
     }
