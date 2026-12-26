@@ -35,11 +35,7 @@ class SignInLimiter {
     @Transactional
     public long start(String email) {
         byte[] hash = hash(UserRepository.normalize(email));
-        // Attempts for the same address wait for each other here, so that each one sees those before it.
-        jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(encode(:hash, 'hex'), 0))")
-                .param("hash", hash)
-                .query((row, n) -> true)
-                .single();
+        waitForOthers(hash);
         deleteOld();
         if (isRefused(hash)) {
             throw new RequestRefusedException(
@@ -53,9 +49,24 @@ class SignInLimiter {
                 .single();
     }
 
-    /** The password was right, so the attempt was no guess. Earlier failures still count. */
-    public void succeeded(long attempt) {
-        jdbc.sql("DELETE FROM sign_in_attempts WHERE id = :id").param("id", attempt).update();
+    /** The password was right, so this attempt and the failures before it stop counting. */
+    @Transactional
+    public void succeeded(String email, long attempt) {
+        byte[] hash = hash(UserRepository.normalize(email));
+        waitForOthers(hash);
+        // Not those that started later: their passwords are still being checked.
+        jdbc.sql("DELETE FROM sign_in_attempts WHERE email_hash = :hash AND id <= :attempt")
+                .param("hash", hash)
+                .param("attempt", attempt)
+                .update();
+    }
+
+    /** Until the end of the transaction, others with the same address wait, so that each sees what was before it. */
+    private void waitForOthers(byte[] hash) {
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(encode(:hash, 'hex'), 0))")
+                .param("hash", hash)
+                .query((row, n) -> true)
+                .single();
     }
 
     /** True if the last 10 failures were within 15 minutes, and the last of them was less than 15 minutes ago. */

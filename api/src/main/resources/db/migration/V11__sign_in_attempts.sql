@@ -1,5 +1,5 @@
--- NFR-10: the sign-in attempts of the last half hour, to refuse more after too many failures. An attempt is deleted if
--- it succeeds, so what stays are failures, and attempts whose password is still being checked.
+-- NFR-10: the sign-in attempts of the last half hour, to refuse more after too many failures. An attempt that
+-- succeeds is deleted with the failures before it. What stays are failures, and attempts that are still being checked.
 CREATE TABLE sign_in_attempts (
     id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     -- SHA-256 of the address, which doesn't need to have an account. People sometimes type a password in that field.

@@ -38,9 +38,7 @@ class SignInLimiterTest extends ApiTest {
     @Test
     void refusesTheRightPasswordAfterTenFailures() {
         fail(5, EMAIL);
-        fail(4, " ANA@example.com");
-        assertThat(signIn(EMAIL, TestBrowser.PASSWORD).statusCode()).as("after 9 failures").isEqualTo(200);
-        fail(1, EMAIL);
+        fail(5, " ANA@example.com");
 
         assertRefused(signIn(EMAIL, TestBrowser.PASSWORD));
         assertRefused(signIn("Ana@Example.com", TestBrowser.PASSWORD));
@@ -162,19 +160,38 @@ class SignInLimiterTest extends ApiTest {
         assertThat(signIn("bo@example.com", TestBrowser.PASSWORD).statusCode()).isEqualTo(200);
     }
 
-    /** NFR-10: signing in often is no guess, and doesn't forgive the guesses of someone else either. */
+    /** Criterion 5: after 9 failures and a success, 9 more are allowed, and the 10th is too many again. */
+    @Test
+    void signingInErasesEarlierFailures() {
+        fail(9, EMAIL);
+        assertThat(signIn(" ANA@example.com", TestBrowser.PASSWORD).statusCode()).isEqualTo(200);
+        fail(9, EMAIL);
+        assertThat(signIn(EMAIL, TestBrowser.PASSWORD).statusCode()).isEqualTo(200);
+
+        fail(10, EMAIL);
+
+        assertRefused(signIn(EMAIL, TestBrowser.PASSWORD));
+    }
+
+    /** NFR-10: a success only erases what was before it, and only for its own address. */
+    @Test
+    void aSuccessDoesNotEraseOtherAttempts() {
+        long attempt = limiter.start(EMAIL);
+        limiter.start(EMAIL);
+        limiter.start("bo@example.com");
+
+        limiter.succeeded(EMAIL, attempt);
+
+        assertThat(rowsIn("sign_in_attempts")).isEqualTo(2);
+    }
+
+    /** NFR-10: signing in often is no guess. */
     @Test
     void onlyFailuresCount() {
         for (int i = 0; i < 12; i++) {
             assertThat(signIn(EMAIL, TestBrowser.PASSWORD).statusCode()).isEqualTo(200);
         }
         assertThat(rowsIn("sign_in_attempts")).isZero();
-
-        fail(6, EMAIL);
-        assertThat(signIn(EMAIL, TestBrowser.PASSWORD).statusCode()).isEqualTo(200);
-        fail(4, EMAIL);
-
-        assertRefused(signIn(EMAIL, TestBrowser.PASSWORD));
     }
 
     /** NFR-10: whatever was typed as the address isn't stored, and nothing stays longer than it is needed. */

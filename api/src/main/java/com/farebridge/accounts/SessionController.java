@@ -42,7 +42,7 @@ class SessionController {
         User user = users.findByCredentials(signIn.email(), signIn.password())
                 .orElseThrow(() -> new RequestRefusedException(
                         HttpStatus.UNAUTHORIZED, "WRONG_CREDENTIALS", "Email or password is incorrect"));
-        signInLimiter.succeeded(attempt);
+        signInLimiter.succeeded(signIn.email(), attempt);
         SignedInSession.start(request, user);
         return Account.of(user);
     }

@@ -522,21 +522,25 @@ registering, as ACC-01 asks. The owner accepted this for now, to look at again w
 
 ## D24 — How the limits on password guesses and sessions are built
 
-*2026-12-26.* **Proposed**, for NFR-10 and NFR-11, and reviewed in the same pull request. The limits themselves are in the
+*2026-12-26.* **Decided**, for NFR-10 and NFR-11, and reviewed in the same pull request. The limits themselves are in the
 backlog (D18). This is how:
 
 - **An attempt to sign in counts as failed before the password is checked**, and is deleted if the password was right.
   **Why:** otherwise many guesses sent at once would all be checked before the first one counted. **Cost:** a write for each
   attempt, and two for a successful one.
-- **Signing in doesn't erase earlier failures.** The backlog doesn't say that it does, and an attacker's guesses stay guesses.
-  **Cost:** someone who mistypes 9 times, signs in, and mistypes once more within the same 15 minutes has to wait too.
+- **Signing in erases earlier failures.** The owner decided this, as a change to NFR-10 (elicitation pass 9). **Why:** it is
+  what [NIST](https://pages.nist.gov/800-63-4/sp800-63b.html) recommends and what
+  [ASP.NET Core Identity](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity-configuration)
+  does, and someone who mistypes now and then isn't refused. **Cost:** each time the user signs in, an attacker gets another 10
+  guesses, which is still very few.
 - **The attempts are in PostgreSQL**, not in the API's memory. **Why:** a restart doesn't forget them, and they still work if
   the API ever runs more than once.
 - **An attempt stores a hash of the address, for about half an hour.** **Why:** people sometimes type a password into that
   field. **Cost:** a hash hides only what is hard to guess. Someone with the database could still test whether a known address
   was used. Old rows are deleted at the next attempt that isn't refused, by anyone.
 - **The limits of a session are in `Role.java`.** Spring Session ends an unused one. Our own check ends one that is too old,
-  because Spring Session has no limit for that. **Cost:** any request with the cookie counts as use, also to a public endpoint.
+  because Spring Session has no limit for that. **Cost:** any request with the cookie counts as use, also to a public endpoint. That is how
+  [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) describes it too.
 - **A changed role ends the session.** Beside the ID of the account (D23), the session holds the role that it began with.
   **Why:** the limits belong to a role, and a rider's session, unused for days, must not become an admin's. **Cost:** the
   user has to sign in again.
