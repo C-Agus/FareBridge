@@ -70,6 +70,29 @@ class SignInLimiterTest extends ApiTest {
         assertThat(signIn(EMAIL, TestBrowser.PASSWORD).statusCode()).isEqualTo(200);
     }
 
+    /** Criterion 1: an older failure doesn't hide ten newer ones. */
+    @Test
+    void anOlderFailureDoesNotHideTenNewerOnes() {
+        fail(1, EMAIL);
+        minutesPass(16);
+        fail(10, EMAIL);
+
+        assertRefused(signIn(EMAIL, TestBrowser.PASSWORD));
+    }
+
+    /** Criteria 1 and 2: ten failures spread over almost 15 minutes, and then almost 15 minutes of waiting. */
+    @Test
+    void refusesUntilTheVeryEndOfBothTimes() {
+        fail(1, EMAIL);
+        minutesPass(14);
+        fail(9, EMAIL);
+        assertRefused(signIn(EMAIL, TestBrowser.PASSWORD));
+
+        minutesPass(14);
+
+        assertRefused(signIn(EMAIL, TestBrowser.PASSWORD));
+    }
+
     /** Criterion 2. The time counts from the last failure, and refused attempts don't make it longer. */
     @Test
     void acceptsTheRightPasswordAfterFifteenMinutes() {

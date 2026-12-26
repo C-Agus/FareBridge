@@ -6,6 +6,7 @@ import com.farebridge.ApiTest;
 import com.farebridge.TestBrowser;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -58,27 +59,27 @@ class SessionExpiryTest extends ApiTest {
         assertSignedIn(browser);
     }
 
-    /** NFR-11: a session that began with another role gets the limits of the new one. */
+    /** NFR-11: or a rider's 7 days without use would also count for the admin that the rider became. */
     @Test
-    void theLimitsFollowTheRole() {
+    void endsWhenTheRoleChanges() {
         TestBrowser browser = signedIn(Role.RIDER);
         jdbc.sql("UPDATE users SET role = 'PLATFORM_ADMIN'").update();
-        assertSignedIn(browser);
-
-        passUnused(Duration.ofMinutes(31));
 
         assertExpired(browser);
     }
 
-    /** NFR-11: the limit without use also counts before the first request that needs the account. */
-    @Test
-    void theLimitCountsFromSigningIn() {
-        TestBrowser browser = signedIn(Role.PLATFORM_ADMIN);
-        browser.signIn("platform_admin@example.com", TestBrowser.PASSWORD);
+    /** Criterion 1: the limit counts from signing in, without any request in between. */
+    @ParameterizedTest
+    @CsvSource({"RIDER, P7D", "OPERATOR_STAFF, PT30M", "PLATFORM_ADMIN, PT30M"})
+    void theLimitCountsFromSigningIn(Role role, Duration limit) {
+        TestBrowser browser = signedIn(role);
+        passUnused(limit.minusMinutes(1));
+        assertSignedIn(browser);
 
-        passUnused(Duration.ofMinutes(31));
-
-        assertExpired(browser);
+        TestBrowser other = newBrowser();
+        other.signIn(role.name().toLowerCase(Locale.ROOT) + "@example.com", TestBrowser.PASSWORD);
+        passUnused(limit.plusMinutes(1));
+        assertExpired(other);
     }
 
     /** NFR-11: the browser keeps the cookie longer than any session, so the server decides. */

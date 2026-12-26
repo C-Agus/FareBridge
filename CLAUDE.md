@@ -71,6 +71,7 @@ loads only with `farebridge.load-demo-network` on (D16).
   are only for their roles (ACC-03). Get the user with `@AuthenticationPrincipal User`. A `GET` must never change data,
   because only other methods are protected against forged requests (NFR-12).
 - A 401 is `NOT_SIGNED_IN` without a session ID, and `SESSION_EXPIRED` with one that no longer works (NFR-11).
+  Changing a user's role ends their session (D24).
 - A record that holds a password overrides `toString` without it: Spring logs request bodies when debugging (NFR-01).
 - The API never asks its own clock what "now" is: it runs in UTC, and times are local to a stop (D19, D21).
   The exceptions compare exact moments: the limits on sessions and guesses (D24), and at checkout, whether a trip has left

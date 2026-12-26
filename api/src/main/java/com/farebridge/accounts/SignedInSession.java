@@ -15,13 +15,15 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Component;
 
 /**
- * Connects a session to an account (ACC-02). The session holds only the ID of the account, and the account is read
- * from the database for each request that needs it. So a changed role or a deleted account counts at once (ACC-03).
+ * Connects a session to an account (ACC-02). The account is read from the database for each request that needs
+ * it, and the session holds its ID and the role that it had when the user signed in. A session ends at once if the account
+ * is deleted or its role changes (ACC-03). With a new role, the user signs in again and gets that role's time limits.
  */
 @Component
 public class SignedInSession implements SecurityContextRepository {
 
     private static final String USER_ID = "userId";
+    private static final String ROLE = "role";
 
     private final UserRepository users;
 
@@ -37,7 +39,9 @@ public class SignedInSession implements SecurityContextRepository {
         end(request);
         HttpSession session = request.getSession(true);
         session.setAttribute(USER_ID, user.id());
-        limitUnusedTime(session, user.role());
+        session.setAttribute(ROLE, user.role().name());
+        // Spring Session ends a session that isn't used for this long (NFR-11).
+        session.setMaxInactiveInterval((int) user.role().longestUnused().toSeconds());
     }
 
     /** Signs the user out, if there is one. The session is deleted, so a copy of its ID is worth nothing either. */
@@ -56,20 +60,10 @@ public class SignedInSession implements SecurityContextRepository {
         HttpSession session = holder.getRequest().getSession(false);
         userId(holder.getRequest())
                 .flatMap(users::findById)
+                .filter(user -> user.role().name().equals(session.getAttribute(ROLE)))
                 .filter(user -> !isTooOld(session, user.role()))
-                .ifPresent(user -> {
-                    limitUnusedTime(session, user.role()); // The role can have changed since the user signed in.
-                    context.setAuthentication(signedIn(user));
-                });
+                .ifPresent(user -> context.setAuthentication(signedIn(user)));
         return context;
-    }
-
-    /** Spring Session ends a session that isn't used for this long (NFR-11). */
-    private static void limitUnusedTime(HttpSession session, Role role) {
-        int seconds = (int) role.longestUnused().toSeconds();
-        if (session.getMaxInactiveInterval() != seconds) {
-            session.setMaxInactiveInterval(seconds);
-        }
     }
 
     /** Spring Session has no limit for a session that is used all the time, so this is ours (NFR-11). */

@@ -534,9 +534,12 @@ backlog (D18). This is how:
   the API ever runs more than once.
 - **An attempt stores a hash of the address, for about half an hour.** **Why:** people sometimes type a password into that
   field. **Cost:** a hash hides only what is hard to guess. Someone with the database could still test whether a known address
-  was used. Old rows are deleted at the next attempt, by anyone.
+  was used. Old rows are deleted at the next attempt that isn't refused, by anyone.
 - **The limits of a session are in `Role.java`.** Spring Session ends an unused one. Our own check ends one that is too old,
   because Spring Session has no limit for that. **Cost:** any request with the cookie counts as use, also to a public endpoint.
+- **A changed role ends the session.** Beside the ID of the account (D23), the session holds the role that it began with.
+  **Why:** the limits belong to a role, and a rider's session, unused for days, must not become an admin's. **Cost:** the
+  user has to sign in again.
 - **An old session ID gets `SESSION_EXPIRED`, and no ID gets `NOT_SIGNED_IN`.** **Why:** the web client has to tell a user that
   their session expired. **Cost:** a session that ended in another way, such as with a deleted account, says "expired" too.
 - **The browser keeps the cookie for 60 days**, longer than any session. **Why:** a rider stays signed in after closing the
