@@ -5,16 +5,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.farebridge.ApiTest;
 import com.farebridge.TestBrowser;
+import com.farebridge.web.RequestRefusedException;
 import java.net.http.HttpResponse;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 
 /** NFR-10: limit repeated password guesses. Time passes by moving the stored attempts back. */
@@ -22,6 +25,9 @@ class SignInLimiterTest extends ApiTest {
 
     private static final String EMAIL = "ana@example.com";
     private static final String WRONG = "not the password";
+
+    @Autowired
+    private SignInLimiter limiter;
 
     @BeforeEach
     void register() {
@@ -102,6 +108,26 @@ class SignInLimiterTest extends ApiTest {
         assertRefused(signIn(EMAIL, TestBrowser.PASSWORD));
 
         assertThat(browser.get("/api/session").statusCode()).isEqualTo(200);
+    }
+
+    /** Criterion 1: for the last attempt that is left, when none of them can see the others yet. */
+    @Test
+    void onlyOneOfManyGetsTheLastAttempt() throws Exception {
+        fail(9, EMAIL);
+        CyclicBarrier together = new CyclicBarrier(8);
+        Callable<Boolean> attempt = () -> {
+            together.await();
+            try {
+                limiter.start(EMAIL);
+                return true;
+            } catch (RequestRefusedException e) {
+                return false;
+            }
+        };
+        try (var threads = Executors.newFixedThreadPool(8)) {
+            assertThat(threads.invokeAll(Collections.nCopies(8, attempt)).stream().map(Future::resultNow))
+                    .containsOnlyOnce(true);
+        }
     }
 
     /** NFR-10: only for that address. */
