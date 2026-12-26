@@ -3,6 +3,7 @@ package com.farebridge.accounts;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -32,9 +33,11 @@ public class SignedInSession implements SecurityContextRepository {
      * Signs the user in. Always with a new session, so that a session ID that someone else planted in this browser
      * beforehand is worth nothing.
      */
-    public static void start(HttpServletRequest request, long userId) {
+    public static void start(HttpServletRequest request, User user) {
         end(request);
-        request.getSession(true).setAttribute(USER_ID, userId);
+        HttpSession session = request.getSession(true);
+        session.setAttribute(USER_ID, user.id());
+        limitUnusedTime(session, user.role());
     }
 
     /** Signs the user out, if there is one. The session is deleted, so a copy of its ID is worth nothing either. */
@@ -50,10 +53,29 @@ public class SignedInSession implements SecurityContextRepository {
     @SuppressWarnings("deprecation") // The interface still requires this method, and its replacement calls it.
     public SecurityContext loadContext(HttpRequestResponseHolder holder) {
         SecurityContext context = SecurityContextHolder.createEmptyContext();
+        HttpSession session = holder.getRequest().getSession(false);
         userId(holder.getRequest())
                 .flatMap(users::findById)
-                .ifPresent(user -> context.setAuthentication(signedIn(user)));
+                .filter(user -> !isTooOld(session, user.role()))
+                .ifPresent(user -> {
+                    limitUnusedTime(session, user.role()); // The role can have changed since the user signed in.
+                    context.setAuthentication(signedIn(user));
+                });
         return context;
+    }
+
+    /** Spring Session ends a session that isn't used for this long (NFR-11). */
+    private static void limitUnusedTime(HttpSession session, Role role) {
+        int seconds = (int) role.longestUnused().toSeconds();
+        if (session.getMaxInactiveInterval() != seconds) {
+            session.setMaxInactiveInterval(seconds);
+        }
+    }
+
+    /** Spring Session has no limit for a session that is used all the time, so this is ours (NFR-11). */
+    private static boolean isTooOld(HttpSession session, Role role) {
+        Instant start = Instant.ofEpochMilli(session.getCreationTime());
+        return !Instant.now().isBefore(start.plus(role.longestSession()));
     }
 
     @Override

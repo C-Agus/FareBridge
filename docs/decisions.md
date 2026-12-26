@@ -519,3 +519,25 @@ message says nothing else. Hiding it needs a confirmation by email, and then a r
 registering, as ACC-01 asks. The owner accepted this for now, to look at again with password reset (ACC-05), which needs email too.
 
 **Open for S4:** nothing creates the first platform admin yet. ADM-01 needs one.
+
+## D24 — How the limits on password guesses and sessions are built
+
+*2026-12-26.* **Proposed**, for NFR-10 and NFR-11, and reviewed in the same pull request. The limits themselves are in the
+backlog (D18). This is how:
+
+- **An attempt to sign in counts as failed before the password is checked**, and is deleted if the password was right.
+  **Why:** otherwise many guesses sent at once would all be checked before the first one counted. **Cost:** a write for each
+  attempt, and two for a successful one.
+- **Signing in doesn't erase earlier failures.** The backlog doesn't say that it does, and an attacker's guesses stay guesses.
+  **Cost:** someone who mistypes 9 times, signs in, and mistypes once more within the same 15 minutes has to wait too.
+- **The attempts are in PostgreSQL**, not in the API's memory. **Why:** a restart doesn't forget them, and they still work if
+  the API ever runs more than once.
+- **An attempt stores a hash of the address, for about half an hour.** **Why:** people sometimes type a password into that
+  field. **Cost:** a hash hides only what is hard to guess. Someone with the database could still test whether a known address
+  was used. Old rows are deleted at the next attempt, by anyone.
+- **The limits of a session are in `Role.java`.** Spring Session ends an unused one. Our own check ends one that is too old,
+  because Spring Session has no limit for that. **Cost:** any request with the cookie counts as use, also to a public endpoint.
+- **An old session ID gets `SESSION_EXPIRED`, and no ID gets `NOT_SIGNED_IN`.** **Why:** the web client has to tell a user that
+  their session expired. **Cost:** a session that ended in another way, such as with a deleted account, says "expired" too.
+- **The browser keeps the cookie for 60 days**, longer than any session. **Why:** a rider stays signed in after closing the
+  browser, and the API can still see that there was a session. The server alone decides when a session ends.
