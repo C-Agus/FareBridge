@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Navigate, useLocation } from 'react-router'
+import { Navigate, useLocation, useNavigate } from 'react-router'
 import type { SignInRequest } from './AccountForm'
 import { Failure } from './Failure'
 import { SlowStatus } from './SlowStatus'
-import { ApiFailure, type Role, type User, isSignedOut } from './api'
+import { type Role, type User, isSignedOut, messageFor } from './api'
 import { usePageTitle } from './page'
 import { useSession } from './session'
 
@@ -22,10 +22,10 @@ const ROLES: Record<Role, string> = {
 /** Who is signed in. Needs an account, so it always asks the API whether the session still works (NFR-11). */
 export function AccountPage() {
   usePageTitle('Your account')
-  const { pathname } = useLocation()
+  const { pathname, key } = useLocation()
+  const navigate = useNavigate()
   const { refresh } = useSession()
   const [state, setState] = useState<State>({ kind: 'loading' })
-  const [attempt, setAttempt] = useState(1)
 
   useEffect(() => {
     let left = false
@@ -35,14 +35,14 @@ export function AccountPage() {
       },
       (error: unknown) => {
         if (left) return
-        const message = error instanceof ApiFailure ? error.message : 'Something unexpected happened.'
+        const message = messageFor(error)
         setState(isSignedOut(error) ? { kind: 'signed-out', notice: message } : { kind: 'failed', message })
       },
     )
     return () => {
       left = true
     }
-  }, [refresh, attempt])
+  }, [refresh, key])
 
   if (state.kind === 'signed-out') {
     const request: SignInRequest = { returnTo: pathname, notice: state.notice }
@@ -55,13 +55,13 @@ export function AccountPage() {
       <p aria-live="polite">{state.kind === 'loading' && <SlowStatus text="Loading your account…" />}</p>
       {state.kind === 'failed' && (
         <>
-          <Failure key={attempt} message={state.message} />
+          <Failure message={state.message} />
           <button
             type="button"
             className="secondary"
             onClick={() => {
               setState({ kind: 'loading' })
-              setAttempt(attempt + 1)
+              void navigate(pathname, { replace: true }) // Opens the page again, so its heading gets the focus.
             }}
           >
             Try again

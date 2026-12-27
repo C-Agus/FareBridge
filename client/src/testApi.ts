@@ -57,6 +57,11 @@ export const ACCOUNT_NOT_CREATED = refusal(
   'ACCOUNT_NOT_CREATED',
   'We can\'t create an account with these details. If you already have one, sign in',
 )
+export const UNVERIFIED_REQUEST = refusal(
+  403,
+  'UNVERIFIED_REQUEST',
+  'We couldn\'t verify this request. Reload the page and try again',
+)
 export const SERVER_ERROR = refusal(500, 'INTERNAL_SERVER_ERROR', 'Something went wrong on our side')
 
 function refusal(status: number, code: string, message: string) {

@@ -24,28 +24,33 @@ export function useSession(): Session {
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [news, setNews] = useState('')
-  // Counts the requests and changes, so that a late answer doesn't undo something newer.
+  // Requests and changes are numbered, so that a late answer doesn't undo something newer.
   const latest = useRef(0)
+  const applied = useRef(0)
 
   const change = useCallback((next: User | null, what: string) => {
-    latest.current++
+    applied.current = ++latest.current
     setUser(next)
     setNews(what)
   }, [])
 
   const refresh = useCallback(() => {
     const number = ++latest.current
+    const apply = (answer: User | null) => {
+      if (number < applied.current) return
+      applied.current = number
+      setUser(answer)
+      if (answer === null) setNews('')
+    }
     return fetchUser().then(
       (found) => {
-        if (number === latest.current) setUser(found)
+        apply(found)
         return found
       },
       (error: unknown) => {
-        if (number === latest.current) {
-          // Without an answer, nothing is known to have changed. At the start, that means a guest.
-          setUser((known) => (isSignedOut(error) ? null : (known ?? null)))
-          if (isSignedOut(error)) setNews('')
-        }
+        if (isSignedOut(error)) apply(null)
+        // Without an answer, nothing is known to have changed. At the start, the header offers to sign in.
+        else setUser((known) => known ?? null)
         throw error
       },
     )

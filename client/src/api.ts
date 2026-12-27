@@ -90,6 +90,13 @@ export function isSignedOut(error: unknown): error is ApiFailure {
   return error instanceof ApiFailure && (error.code === 'NOT_SIGNED_IN' || error.code === 'SESSION_EXPIRED')
 }
 
+/** What to tell the user about a request that failed. */
+export function messageFor(error: unknown): string {
+  if (error instanceof ApiFailure) return error.message
+  console.error('A request failed unexpectedly', error)
+  return 'Something unexpected happened. Try again in a moment.'
+}
+
 type Options = { method?: 'POST' | 'DELETE'; body?: object; signal?: AbortSignal }
 
 /** @param read returns null if the body isn't what it should be. The body is undefined if the reply has none. */
@@ -123,12 +130,14 @@ async function request<T>(path: string, options: Options, read: (body: unknown) 
   }
   if (result !== null) return result
 
-  // A 401 is how the API says that nobody is signed in, so it is no surprise.
-  if (!signal?.aborted && response.status !== 401) console.error(`Unusable answer from ${path}`, response.status, body)
   // The API's own errors have a message for people (NFR-09). Anything else gets a general one.
-  if (!response.ok && isObject(body) && typeof body.code === 'string' && typeof body.message === 'string') {
-    throw new ApiFailure(body.message, body.code)
-  }
+  const failure =
+    !response.ok && isObject(body) && typeof body.code === 'string' && typeof body.message === 'string'
+      ? new ApiFailure(body.message, body.code)
+      : null
+  // That nobody is signed in is an ordinary answer.
+  if (!signal?.aborted && !isSignedOut(failure)) console.error(`Unusable answer from ${path}`, response.status, body)
+  if (failure !== null) throw failure
   throw new ApiFailure(UNUSABLE)
 }
 

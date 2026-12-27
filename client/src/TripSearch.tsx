@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { type Outcome, Results } from './Results'
 import { SearchForm } from './SearchForm'
-import { ApiFailure, fetchItineraries } from './api'
+import { ApiFailure, fetchItineraries, messageFor } from './api'
 import { type ExactTime, nowIn } from './localTime'
 import { EMPTY_FORM, type FieldName, type FormErrors, type Search, type SearchForm as Form, findErrors } from './search'
 
@@ -79,8 +79,7 @@ export function TripSearch() {
       )
       finish({ kind: 'answered', search, result })
     } catch (error) {
-      if (!(error instanceof ApiFailure)) console.error('The search failed unexpectedly', error)
-      finish({ kind: 'failed', message: messageFor(error) })
+      finish({ kind: 'failed', message: messageForSearch(error) })
     }
   }
 
@@ -131,9 +130,10 @@ function todayAt(form: Form): string | undefined {
 /** Omit on each member of a union, instead of on what they have in common. */
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 
-function messageFor(error: unknown): string {
-  if (!(error instanceof ApiFailure)) return 'Something unexpected happened. Try again in a moment.'
+function messageForSearch(error: unknown): string {
   // The API's message names the stop by its ID, which a rider never sees.
-  if (error.code === 'UNKNOWN_STOP') return 'One of these stops no longer exists. Pick both stops again.'
-  return error.message
+  if (error instanceof ApiFailure && error.code === 'UNKNOWN_STOP') {
+    return 'One of these stops no longer exists. Pick both stops again.'
+  }
+  return messageFor(error)
 }

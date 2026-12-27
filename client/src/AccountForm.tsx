@@ -3,7 +3,7 @@ import { Navigate, useLocation } from 'react-router'
 import { Failure } from './Failure'
 import { SlowStatus } from './SlowStatus'
 import { FieldLabel } from './StopField'
-import { ApiFailure, type User } from './api'
+import { type User, messageFor } from './api'
 import { usePageTitle } from './page'
 import { useSession } from './session'
 
@@ -63,9 +63,7 @@ export function AccountForm(props: {
     try {
       session.change(await send(values), news)
     } catch (error) {
-      if (!(error instanceof ApiFailure)) console.error(`"${action}" failed unexpectedly`, error)
-      const message =
-        error instanceof ApiFailure ? error.message : 'Something unexpected happened. Try again in a moment.'
+      const message = messageFor(error)
       setFailure((previous) => ({ message, number: (previous?.number ?? 0) + 1 }))
     } finally {
       setBusy(false)

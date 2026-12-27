@@ -570,7 +570,8 @@ Router, the small account page and showing both password limits beforehand. The 
 - **An expired session is only mentioned when the user opens something that needs an account** (NFR-11). They sign in, and are
   then back at that page. Its address is kept in the browser's history and not in a link, so another website can't choose
   where someone lands after signing in.
-- **If the API doesn't answer, nobody is called signed out.** The page says what happened and offers to try again.
+- **If the API doesn't answer, nobody is called signed out.** The account page says what happened and offers to try again.
+  **Cost:** if it already fails while the client loads, the header offers to sign in, also to someone who is signed in.
 - **After a change of page, the heading gets the focus, and after a failed request, the message does.** **Why:** the button
   that had it is often gone. Listening with Orca found two problems that the scan passes: it said nothing if the button
   disappeared at the same moment, so the focus now moves 150 ms later, and it read a focused paragraph twice.

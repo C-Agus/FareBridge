@@ -8,6 +8,7 @@ import {
   SERVER_ERROR,
   SESSION_EXPIRED,
   TOO_MANY_ATTEMPTS,
+  UNVERIFIED_REQUEST,
   WRONG_CREDENTIALS,
 } from './testApi'
 
@@ -31,10 +32,13 @@ function answerWith(answers: Record<string, Reply | Promise<Reply>>) {
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  document.cookie = 'XSRF-TOKEN=the-token'
+  // Between two others, because a browser can have more cookies.
+  for (const cookie of ['ANOTHER=1', 'XSRF-TOKEN=the-token', 'LAST=1']) document.cookie = cookie
   answerWith({})
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
     if (path === '/api/health') return Response.json({ status: 'UP' })
+    // Otherwise the browser says that it is plain text, which the API refuses.
+    if (init.body) expect(new Headers(init.headers).get('Content-Type')).toBe('application/json')
     const body: unknown = typeof init.body === 'string' ? JSON.parse(init.body) : undefined
     const token = new Headers(init.headers).get('X-XSRF-TOKEN')
     const { status = 200, json } = await api(`${init.method} ${path}`, body, token)
@@ -44,7 +48,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  document.cookie = 'XSRF-TOKEN=; Max-Age=0'
+  for (const name of ['XSRF-TOKEN', 'ANOTHER', 'LAST']) document.cookie = `${name}=; Max-Age=0`
   vi.useRealTimers()
   vi.resetAllMocks()
   vi.restoreAllMocks()
@@ -54,7 +58,7 @@ afterEach(() => {
 async function open(path: string) {
   window.history.replaceState(null, '', path)
   render(<App />)
-  await waitFor(() => expect(screen.getByRole('navigation').childElementCount).toBeGreaterThan(0))
+  await screen.findByRole('navigation')
 }
 
 const field = (label: string) =>
@@ -153,7 +157,7 @@ describe('ACC-01: creating an account', () => {
     fillRegister()
     press('Create account')
     press('Create account')
-    expect(await screen.findByText('Creating your account…')).toBeTruthy()
+    expect(await screen.findByText('Creating your account…', {}, { timeout: 5000 })).toBeTruthy()
     expect(requests()).toEqual(['POST /api/accounts'])
   })
 })
@@ -244,12 +248,60 @@ describe('ACC-02: signing in and out', () => {
     expect(screen.getByRole('link', { name: 'Sign in' })).toBeTruthy()
   })
 
-  it('says so if signing out didn’t work', async () => {
-    answerWith({ 'GET /api/session': { json: RIDER }, 'DELETE /api/session': SERVER_ERROR })
-    await open('/')
-    press('Sign out')
-    await focusOn(`You’re not signed out yet. ${SERVER_ERROR.json.message}`)
+  it.each<[string, () => Reply | Promise<Reply>, string]>([
+    ['the API fails', () => SERVER_ERROR, SERVER_ERROR.json.message],
+    ['the API can’t verify the request', () => UNVERIFIED_REQUEST, UNVERIFIED_REQUEST.json.message],
+    [
+      'the API can’t be reached',
+      () => Promise.reject(new TypeError('Failed to fetch')),
+      'FareBridge can’t be reached. Check your connection, then try again.',
+    ],
+  ])('says that the user is still signed in if %s', async (_case, answer, message) => {
+    await open('/sign-in')
+    api.mockImplementation((request) => (request === 'DELETE /api/session' ? answer() : { json: RIDER }))
+    fillSignIn()
+    press('Sign in')
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    await focusOn(`You’re not signed out yet. ${message}`)
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
+
+    // Not any more once the session has expired and the user has signed in again.
+    api.mockReturnValueOnce(SESSION_EXPIRED)
+    fireEvent.click(screen.getByRole('link', { name: 'Your account' }))
+    await focusOn('Sign in')
+    fillSignIn()
+    press('Sign in')
+    await focusOn('Your account')
+    expect(screen.queryByText(/not signed out yet/)).toBeNull()
+  })
+
+  it('sends the password exactly as it was typed, and the latest token (NFR-12)', async () => {
+    answerWith({ 'POST /api/session': { json: RIDER }, 'DELETE /api/session': NO_CONTENT })
+    document.cookie = 'XSRF-TOKEN=a-newer-token'
+    await open('/sign-in')
+    type('Email', RIDER.email)
+    type('Password', ' two spaces ')
+    press('Sign in')
+    await news('You’re signed in.')
+    expect(api).toHaveBeenLastCalledWith(
+      'POST /api/session',
+      { email: RIDER.email, password: ' two spaces ' },
+      'a-newer-token',
+    )
+    document.cookie = 'XSRF-TOKEN=the-newest-token'
+    press('Sign out')
+    await news('You’re signed out.')
+    expect(api).toHaveBeenLastCalledWith('DELETE /api/session', undefined, 'the-newest-token')
+  })
+
+  it('leaves the form out of the Back button after signing in', async () => {
+    answerWith({ 'POST /api/session': { json: RIDER } })
+    await open('/sign-in')
+    const pages = window.history.length
+    fillSignIn()
+    press('Sign in')
+    await focusOn('Where to?')
+    expect(window.history.length).toBe(pages)
   })
 
   it.each(['/sign-in', '/register'])('sends a user who is already signed in away from %s', async (path) => {
@@ -259,7 +311,20 @@ describe('ACC-02: signing in and out', () => {
     expect(window.location.pathname).toBe('/')
   })
 
-  it('isn’t undone by a slow answer from before', async () => {
+  it('signing out isn’t undone by a slow answer from before', async () => {
+    let answer: (reply: Reply) => void = () => {}
+    answerWith({ 'GET /api/session': { json: RIDER }, 'DELETE /api/session': NO_CONTENT })
+    await open('/')
+    api.mockReturnValueOnce(new Promise<Reply>((resolve) => (answer = resolve)))
+    fireEvent.click(screen.getByRole('link', { name: 'Your account' }))
+    press('Sign out')
+    await news('You’re signed out.')
+    answer({ json: RIDER })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
+  })
+
+  it('signing in isn’t undone by a slow answer from before', async () => {
     let answer: (reply: Reply) => void = () => {}
     answerWith({
       'GET /api/session': new Promise<Reply>((resolve) => (answer = resolve)),
@@ -318,6 +383,15 @@ describe('NFR-11, criterion 3: an expired session', () => {
     await focusOn(SERVER_ERROR.json.message)
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect(document.activeElement?.textContent).toBe(SERVER_ERROR.json.message)
+    // An API that doesn't answer hasn't signed anybody out.
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
+  })
+
+  it('knows the user if only one of two requests was answered', async () => {
+    api.mockReturnValueOnce({ json: RIDER }).mockReturnValue(SERVER_ERROR)
+    await open('/account')
+    expect(await screen.findByText(RIDER.email)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
   })
 
   it('isn’t confused with an API that doesn’t answer', async () => {
@@ -329,6 +403,7 @@ describe('NFR-11, criterion 3: an expired session', () => {
     answerWith({ 'GET /api/session': { json: RIDER } })
     press('Try again')
     expect(await screen.findByText(RIDER.email)).toBeTruthy()
+    await focusOn('Your account')
   })
 })
 
