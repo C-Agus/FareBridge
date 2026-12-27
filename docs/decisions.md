@@ -548,3 +548,35 @@ backlog (D18). This is how:
   their session expired. **Cost:** a session that ended in another way, such as with a deleted account, says "expired" too.
 - **The browser keeps the cookie for 60 days**, longer than any session. **Why:** a rider stays signed in after closing the
   browser, and the API can still see that there was a session. The server alone decides when a session ends.
+
+## D25 — Account screens: three pages, one password field, and the focus on what changed
+
+*2026-12-27.* **Decided**, for the screens of ACC-01 and ACC-02, and the screen side of NFR-11 and NFR-12. The owner chose React
+Router, the small account page and showing both password limits beforehand. The rest is the design:
+
+- **The web client has pages with their own address**: the trip search, `/register`, `/sign-in` and `/account`. **Cost:** going
+  to another page forgets the trip search. PLN-10 (S3) fixes that, with an address for each search.
+- **One password field, with "Show password"**, instead of typing it twice. **Why:** it is what
+  [web.dev](https://web.dev/articles/sign-up-form-best-practices) recommends, and
+  [NIST](https://pages.nist.gov/800-63-4/sp800-63b.html) recommends a way to see the password. The fields also tell password
+  managers what they are for. The password is hidden again before it is sent, so that the browser doesn't remember it as
+  ordinary text. **Cost:** a mistyped password that nobody looked at locks the rider out, until ACC-05 adds a reset.
+- **The client checks what a rider can fix before sending: what is missing, the shape of the address, and the length of a new
+  password.** The API checks everything again. Signing in only checks what is missing, so that every other mistake gets the
+  same answer (ACC-02).
+- **The client never stores who is signed in.** It asks the API when it loads, and again on every page that needs an account.
+  **Why:** the session cookie can't be read by scripts, on purpose, and a session can end at any time. **Cost:** one more
+  request, and the header can be out of date until the next one.
+- **An expired session is only mentioned when the user opens something that needs an account** (NFR-11). They sign in, and are
+  then back at that page. Its address is kept in the browser's history and not in a link, so another website can't choose
+  where someone lands after signing in.
+- **If the API doesn't answer, nobody is called signed out.** The account page says what happened and offers to try again.
+  **Cost:** if it already fails while the client loads, the header offers to sign in, also to someone who is signed in.
+- **After a change of page, the heading gets the focus, and after a failed request, the message does.** **Why:** the button
+  that had it is often gone.
+- **Three details are only there for Orca**, found by ear by the owner and with Orca 46 and 48.1, because the scan passes
+  without them. A page lets go of the old focus and text cursor first, and its heading gets the focus 150 ms later.
+  Otherwise the new page is often silent. An error in the field that already has the focus is also announced, because Orca
+  reads a label only when its field gets the focus. And a failure is a paragraph inside the element with the focus, or it is
+  read twice. **Cost:** another version may read such an error twice, as Orca 46 does. Orca 46 also still misses a heading
+  now and then, but always says that the user signed in or out.

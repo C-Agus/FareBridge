@@ -21,7 +21,8 @@ Slice S1 is done: the rider's home page finds stops and direct trips (PLN-01 to 
 NFR-09) in a stored network (NET-01 to NET-05), and `docker compose up` loads a demo town (NET-06, `DemoNetwork`).
 Endpoints: `GET /api/stops`, `GET /api/itineraries`. Transfers come with PLN-04 (S3).
 Slice S2a is in progress (D23, D24), in four PRs: (1) accounts, sessions and roles in the API: `POST /api/accounts` and
-`POST`, `GET` and `DELETE /api/session`, (2) the limits on guesses (`SignInLimiter`) and sessions (`Role`); then (3) the screens, (4) HTTPS.
+`POST`, `GET` and `DELETE /api/session`, (2) the limits on guesses (`SignInLimiter`) and sessions (`Role`), (3) the screens `/register`, `/sign-in` and `/account` (D25);
+then (4) HTTPS.
 Each stop has its own time zone (D21, D22). The demo town has only one, so tests cover trips across zones.
 Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5 (S2 was split in D9); MVP = S0 through S3. Build S2c right after S2b: until S2c lands, confirmed
 bookings have no ledger entries.
@@ -89,6 +90,12 @@ loads only with `farebridge.load-demo-network` on (D16).
   the device's clock in the time zone of the origin (PLN-01). Travel time is the difference between two of the API's times
   with their offsets, never between two local times. Money is formatted by
   `formatMoney`, without floating point.
+- Pages are routes in `App.tsx` (React Router). Each one sets its title with `usePageTitle` and has one `<h2 tabIndex={-1}>`, which
+  gets the focus after a change of page (`useFocusOnNewPage`). Anything else that removes what has the focus calls
+  `releaseFocus` first, or Orca says nothing (D25).
+- `useSession` knows who is signed in, but a session can end at any time. A page that needs an account calls `refresh`, and
+  if nobody is signed in, sends the user to `/sign-in` with a `SignInRequest`, as `AccountPage` does (NFR-11).
+- Show a request that failed with `Failure`, which takes the focus.
 - Plain CSS in `styles.css`, with the colours as variables.
 - For screen readers: say "(required)" in the label, announce changes with `aria-live="polite"` and not `role="status"`
   (Orca reads an empty one as "statusbar"), give a drawing `aria-hidden` and a sentence beside it (D20),

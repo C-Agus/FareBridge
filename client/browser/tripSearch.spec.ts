@@ -1,7 +1,7 @@
-import AxeBuilder from '@axe-core/playwright'
 import { type Page, expect, test } from '@playwright/test'
 import type { Itinerary, Stop } from '../src/api'
-import { CAMPUS, HOME, PENSACOLA, TEN_STOPS, answer, suggest, trip } from '../src/testApi'
+import { CAMPUS, HOME, NOT_SIGNED_IN, PENSACOLA, TEN_STOPS, answer, suggest, trip } from '../src/testApi'
+import { expectAccessible, focused } from './checks'
 
 const LONG = 'Llanfair'.repeat(25)
 const LONG_STOP: Stop = { id: 99, name: LONG, description: LONG, timeZone: 'America/New_York' }
@@ -30,6 +30,8 @@ test.beforeEach(async ({ page }) => {
     switch (url.pathname) {
       case '/api/health':
         return route.fulfill({ json: { status: 'UP' } })
+      case '/api/session':
+        return route.fulfill(NOT_SIGNED_IN)
       case '/api/stops': {
         const name = url.searchParams.get('name') ?? ''
         return route.fulfill({ json: { stops: name === 'long' ? [LONG_STOP, ...TEN_STOPS] : suggest(name) } })
@@ -41,7 +43,17 @@ test.beforeEach(async ({ page }) => {
   })
   await page.goto('/')
   await expect(page.getByText('API status: UP')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Create account' })).toBeVisible()
 })
+
+/** Past the links in the header, to the first field. */
+async function tabToFrom(page: Page) {
+  for (const link of ['FareBridge', 'Sign in', 'Create account']) {
+    await page.keyboard.press('Tab')
+    await expect(page.locator(':focus')).toHaveText(link)
+  }
+  await page.keyboard.press('Tab')
+}
 
 const field = (page: Page, label: string) => page.getByLabel(`${label} (required)`, { exact: true })
 
@@ -125,41 +137,15 @@ for (const [state, reach] of Object.entries(STATES)) {
   test(`NFR-07, criteria 1 and 2: ${state} is accessible and fits the width`, async ({ page }) => {
     await reach(page)
 
-    const scan = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
-    expect(scan.violations).toEqual([])
-    // Proves that the scan really measured the contrast, which it skips in jsdom.
-    expect(scan.passes.map((rule) => rule.id)).toContain('color-contrast')
-
-    const [content, viewport] = await page.evaluate(() => [
-      document.documentElement.scrollWidth,
-      document.documentElement.clientWidth,
-    ])
-    expect(content).toBeLessThanOrEqual(viewport!)
+    await expectAccessible(page)
   })
-}
-
-/** What has the focus, after checking that it has a visible outline. */
-async function focused(page: Page): Promise<string> {
-  // The picker button inside a date or time field takes the focus from the field, but isn't an element of the page.
-  const element = page.locator(':focus, input:focus-within')
-  await expect(element).toBeInViewport()
-  const { style, color, width, name } = await element.evaluate((e: HTMLElement) => ({
-    style: getComputedStyle(e).outlineStyle,
-    color: getComputedStyle(e).outlineColor,
-    width: parseFloat(getComputedStyle(e).outlineWidth),
-    name: (e instanceof HTMLInputElement && e.labels?.[0]?.textContent) || e.textContent,
-  }))
-  expect(style, `outline of ${name}`).toBe('solid')
-  expect(color, `outline of ${name}`).toBe('rgb(20, 33, 61)')
-  expect(width, `outline of ${name}`).toBeGreaterThanOrEqual(2)
-  return name ?? ''
 }
 
 test('NFR-07, criterion 3: the whole search works with only the keyboard', async ({ page }) => {
   const press = (key: string) => page.keyboard.press(key)
   answerWith([])
 
-  await press('Tab')
+  await tabToFrom(page)
   expect(await focused(page)).toBe('From (required)')
   await page.keyboard.type('ho')
   await expect(page.getByRole('option')).toHaveCount(1)
@@ -213,7 +199,7 @@ test('NFR-07, criterion 3: the whole search works with only the keyboard', async
 })
 
 test('NFR-07, criterion 3: Tab leaves a list that scrolls, and closes it', async ({ page }) => {
-  await page.keyboard.press('Tab')
+  await tabToFrom(page)
   await page.keyboard.type('oak')
   await expect(page.getByRole('option')).toHaveCount(10)
   await page.keyboard.press('Tab')
@@ -222,7 +208,7 @@ test('NFR-07, criterion 3: Tab leaves a list that scrolls, and closes it', async
 })
 
 test('NFR-07, criterion 3: after a mistake, the keyboard is at the first field to fix', async ({ page }) => {
-  await page.keyboard.press('Tab')
+  await tabToFrom(page)
   await page.keyboard.press('Enter')
   await expect(page.locator('.field-error')).toHaveCount(2)
   expect(await focused(page)).toBe('From (required) Required: choose the stop you leave from.')

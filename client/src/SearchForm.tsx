@@ -1,8 +1,7 @@
-import { type Ref, useEffect, useState } from 'react'
+import { type Ref, useState } from 'react'
+import { SlowStatus } from './SlowStatus'
 import { FieldLabel, StopField } from './StopField'
 import type { FieldName, FormErrors, SearchForm as Form } from './search'
-
-const SLOW_SEARCH_MS = 700
 
 /** The trip search form (PLN-01). */
 export function SearchForm(props: {
@@ -35,7 +34,7 @@ export function SearchForm(props: {
         onSubmit()
       }}
     >
-      <h2 id="search-heading">Where to?</h2>
+      <h2 id="search-heading" tabIndex={-1}>Where to?</h2>
       <StopField
         label="From"
         value={form.from}
@@ -97,19 +96,9 @@ export function SearchForm(props: {
       <button type="submit" className="primary">
         Find trips
       </button>
-      <p aria-live="polite">{searching && <Searching />}</p>
+      <p aria-live="polite">{searching && <SlowStatus text="Searching…" />}</p>
     </form>
   )
-}
-
-/** Only for a slow search. Otherwise a screen reader would say it after the results, which arrive first. */
-function Searching() {
-  const [slow, setSlow] = useState(false)
-  useEffect(() => {
-    const timer = setTimeout(() => setSlow(true), SLOW_SEARCH_MS)
-    return () => clearTimeout(timer)
-  }, [])
-  return slow && <span className="field-status">Searching…</span>
 }
 
 /**
