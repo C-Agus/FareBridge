@@ -22,6 +22,11 @@ export type Itinerary = { legs: [Leg, ...Leg[]]; total: Money }
 /** What was found, and the departure times that the search covered, in the local time of the origin. */
 export type SearchResult = { window: { from: string; until: string }; itineraries: Itinerary[] }
 
+export type Role = 'RIDER' | 'OPERATOR_STAFF' | 'PLATFORM_ADMIN'
+
+/** The account that is signed in (ACC-02). */
+export type User = { name: string; email: string; role: Role }
+
 /** A request that got no usable answer. The message is for the rider. */
 export class ApiFailure extends Error {
   readonly code: string | null
@@ -37,8 +42,10 @@ const UNREACHABLE = 'FareBridge can’t be reached. Check your connection, then 
 const UNUSABLE = 'FareBridge isn’t working right now. Try again in a moment.'
 
 export function fetchStops(name: string, signal: AbortSignal): Promise<Stop[]> {
-  return get(`/api/stops?${new URLSearchParams({ name })}`, signal, (body) =>
-    isObject(body) && isListOf(body.stops, isStop) ? body.stops : null,
+  return request(
+    `/api/stops?${new URLSearchParams({ name })}`,
+    { signal },
+    (body) => (isObject(body) && isListOf(body.stops, isStop) ? body.stops : null),
   )
 }
 
@@ -53,35 +60,84 @@ export function fetchItineraries(
     time: search.time,
   })
   if (search.offset !== undefined) query.set('offset', search.offset)
-  return get(`/api/itineraries?${query}`, signal, (body) => (isSearchResult(body) ? body : null))
+  return request(`/api/itineraries?${query}`, { signal }, (body) => (isSearchResult(body) ? body : null))
 }
 
-/** @param read returns null if the body isn't what it should be */
-async function get<T>(path: string, signal: AbortSignal, read: (body: unknown) => T | null): Promise<T> {
+/** Who is signed in. Fails with a code that `isSignedOut` knows if nobody is. */
+export function fetchUser(): Promise<User> {
+  return request('/api/session', {}, readUser)
+}
+
+/** Creates a rider's account and signs in (ACC-01). */
+export function register(account: { name: string; email: string; password: string }): Promise<User> {
+  return request('/api/accounts', { method: 'POST', body: account }, readUser)
+}
+
+export function signIn(credentials: { email: string; password: string }): Promise<User> {
+  return request('/api/session', { method: 'POST', body: credentials }, readUser)
+}
+
+export async function signOut(): Promise<void> {
+  try {
+    await request('/api/session', { method: 'DELETE' }, (body) => (body === undefined ? true : null))
+  } catch (error) {
+    if (!isSignedOut(error)) throw error // Otherwise the session had already ended, which is what the user wants.
+  }
+}
+
+/** Whether a request failed because nobody is signed in, or not any more (NFR-11). */
+export function isSignedOut(error: unknown): error is ApiFailure {
+  return error instanceof ApiFailure && (error.code === 'NOT_SIGNED_IN' || error.code === 'SESSION_EXPIRED')
+}
+
+type Options = { method?: 'POST' | 'DELETE'; body?: object; signal?: AbortSignal }
+
+/** @param read returns null if the body isn't what it should be. The body is undefined if the reply has none. */
+async function request<T>(path: string, options: Options, read: (body: unknown) => T | null): Promise<T> {
+  const { method = 'GET', signal } = options
+  const headers = new Headers()
+  if (options.body !== undefined) headers.set('Content-Type', 'application/json')
+  if (method !== 'GET') headers.set('X-XSRF-TOKEN', forgeryToken())
+  const timeout = AbortSignal.timeout(TIMEOUT_MS)
+
   let response: Response
   try {
-    response = await fetch(path, { signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) })
+    response = await fetch(path, {
+      method,
+      headers,
+      body: options.body === undefined ? null : JSON.stringify(options.body),
+      signal: signal === undefined ? timeout : AbortSignal.any([signal, timeout]),
+    })
   } catch (error) {
-    if (!signal.aborted) console.error(`No answer from ${path}`, error)
+    if (!signal?.aborted) console.error(`No answer from ${path}`, error)
     throw new ApiFailure(UNREACHABLE)
   }
 
   let body: unknown
   let result: T | null = null
   try {
-    body = await response.json()
+    if (response.status !== 204) body = await response.json()
     if (response.ok) result = read(body)
   } catch (error) {
-    if (!signal.aborted) console.error(`Could not read the answer from ${path}`, error)
+    if (!signal?.aborted) console.error(`Could not read the answer from ${path}`, error)
   }
   if (result !== null) return result
 
-  if (!signal.aborted) console.error(`Unusable answer from ${path}`, response.status, body)
+  // A 401 is how the API says that nobody is signed in, so it is no surprise.
+  if (!signal?.aborted && response.status !== 401) console.error(`Unusable answer from ${path}`, response.status, body)
   // The API's own errors have a message for people (NFR-09). Anything else gets a general one.
   if (!response.ok && isObject(body) && typeof body.code === 'string' && typeof body.message === 'string') {
     throw new ApiFailure(body.message, body.code)
   }
   throw new ApiFailure(UNUSABLE)
+}
+
+/**
+ * The value of a cookie that the API sets with every reply. Repeating it in a header proves that the request comes from
+ * this website, because another one can't read the cookie (NFR-12).
+ */
+function forgeryToken(): string {
+  return /(?:^|; )XSRF-TOKEN=([^;]*)/.exec(document.cookie)?.[1] ?? ''
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -90,6 +146,12 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 function isListOf<T>(value: unknown, isItem: (item: unknown) => item is T): value is T[] {
   return Array.isArray(value) && value.every(isItem)
+}
+
+function readUser(body: unknown): User | null {
+  if (!isObject(body) || typeof body.name !== 'string' || typeof body.email !== 'string') return null
+  const { name, email, role } = body
+  return role === 'RIDER' || role === 'OPERATOR_STAFF' || role === 'PLATFORM_ADMIN' ? { name, email, role } : null
 }
 
 function isStop(value: unknown): value is Stop {
