@@ -67,7 +67,7 @@ public abstract class ApiTest extends NetworkTest {
         return new TestBrowser("http://localhost:" + port);
     }
 
-    /** A browser in which a new user with this role is signed in. The role counts from the next request on. */
+    /** A browser in which a new user with this role is signed in. */
     protected TestBrowser signedIn(Role role) {
         TestBrowser browser = newBrowser();
         String email = role.name().toLowerCase(Locale.ROOT) + "@example.com";
@@ -79,6 +79,7 @@ public abstract class ApiTest extends NetworkTest {
                 .param("role", role.name())
                 .param("email", email)
                 .update();
+        browser.signIn(email, TestBrowser.PASSWORD); // The session from registering was a rider's.
         return browser;
     }
 

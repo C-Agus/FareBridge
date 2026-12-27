@@ -163,7 +163,7 @@ class EndpointSecurityTest extends ApiTest {
         newEndpoints.changes.set(before);
     }
 
-    /** ACC-03: the role is read for each request, so losing it counts at once. */
+    /** ACC-03: the role is read for each request, so losing it counts at once, and ends the session. */
     @Test
     void aChangedRoleCountsAtOnce() {
         TestBrowser browser = signedIn(Role.PLATFORM_ADMIN);
@@ -171,6 +171,8 @@ class EndpointSecurityTest extends ApiTest {
 
         jdbc.sql("UPDATE users SET role = 'RIDER'").update();
 
+        assertThat(browser.get("/api/admin/new/1").statusCode()).isEqualTo(401);
+        browser.signIn("platform_admin@example.com", TestBrowser.PASSWORD);
         assertThat(browser.get("/api/admin/new/1").statusCode()).isEqualTo(403);
     }
 

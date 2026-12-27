@@ -1,4 +1,4 @@
-# Requirements elicitation — passes 1 to 8
+# Requirements elicitation — passes 1 to 9
 
 This document records the context behind the backlog: the problem, who the stakeholders are, how
 things work today versus with the platform, what is in and out of scope, the assumptions made,
@@ -178,10 +178,11 @@ These track how requirements change over time. Pass 1 is the baseline.
 | 6 | 2026-12-24 | 6 (NFR-10 to NFR-13: sign-in security; NFR-14: backups; NFR-15: rider data retention and deletion) | 2 changed (NFR-07: now a Must, covers every screen, adds keyboard and screen reader checks; NFR-08: allows checks done by a person) | 66 |
 | 7 | 2026-12-24 | 0 | 2 changed (PLN-03: a trip whose operator has no fare is not offered; PLN-05: the date that decides the fare is the one on which the rider boards the leg) | 66 |
 | 8 | 2026-12-24 | 1 (PLN-10: a web address for each trip search) | 14 changed (NET-02: a time zone per stop; NET-04: the zone of a trip's times; PLN-01: the origin's local time; PLN-03, PLN-04: times in the local time of each stop; PLN-05: the date at the boarding stop; BKG-03, BKG-05: the travel date and local times; BKG-01: the same at checkout; BKG-01, BKG-02: no trip that has left can be bought; SET-01, SET-06, OPS-01, OPS-02: dates in the platform's time zone) | 67 |
+| 9 | 2026-12-26 | 0 | 1 changed (NFR-10: a successful sign-in erases earlier failures) | 67 |
 
 Pass 2 also retired constraint C3 and added goal G1. Neither is a backlog requirement, so they
 aren't counted above. The reasons are in [decisions.md](decisions.md): D9 for pass 2, D13 for pass 3,
-D14 for pass 4, D17 for pass 5, D18 for pass 6, D19 for pass 7, D21 for pass 8. Pass 5 also
+D14 for pass 4, D17 for pass 5, D18 for pass 6, D19 for pass 7, D21 for pass 8, D24 for pass 9. Pass 5 also
 closed open questions Q4 and Q9, and pass 8 added and closed Q10.
 
 Later passes should record how many requirements were added and changed. Falling velocity and low

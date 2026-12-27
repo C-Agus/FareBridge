@@ -24,11 +24,16 @@ class SecurityErrors implements AuthenticationEntryPoint, AccessDeniedHandler {
         this.json = json;
     }
 
-    /** Nobody is signed in, and the endpoint needs someone. */
+    /**
+     * Nobody is signed in, and the endpoint needs someone. A browser that still sends a session ID was signed in before,
+     * and the user should know why that ended (NFR-11).
+     */
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException e)
             throws IOException {
-        write(response, HttpStatus.UNAUTHORIZED, new ApiError("NOT_SIGNED_IN", "Sign in to continue"));
+        write(response, HttpStatus.UNAUTHORIZED, request.getRequestedSessionId() == null
+                ? new ApiError("NOT_SIGNED_IN", "Sign in to continue")
+                : new ApiError("SESSION_EXPIRED", "Your session has expired. Sign in again to continue"));
     }
 
     /** Signed in with the wrong role (ACC-03), or possibly forged by another website (NFR-12). */

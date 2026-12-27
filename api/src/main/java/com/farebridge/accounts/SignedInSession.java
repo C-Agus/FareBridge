@@ -3,6 +3,7 @@ package com.farebridge.accounts;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -14,13 +15,15 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Component;
 
 /**
- * Connects a session to an account (ACC-02). The session holds only the ID of the account, and the account is read
- * from the database for each request that needs it. So a changed role or a deleted account counts at once (ACC-03).
+ * Connects a session to an account (ACC-02). The account is read from the database for each request that needs
+ * it, and the session holds its ID and the role that it had when the user signed in. A session ends at once if the account
+ * is deleted or its role changes (ACC-03). With a new role, the user signs in again and gets that role's time limits.
  */
 @Component
 public class SignedInSession implements SecurityContextRepository {
 
     private static final String USER_ID = "userId";
+    private static final String ROLE = "role";
 
     private final UserRepository users;
 
@@ -32,9 +35,13 @@ public class SignedInSession implements SecurityContextRepository {
      * Signs the user in. Always with a new session, so that a session ID that someone else planted in this browser
      * beforehand is worth nothing.
      */
-    public static void start(HttpServletRequest request, long userId) {
+    public static void start(HttpServletRequest request, User user) {
         end(request);
-        request.getSession(true).setAttribute(USER_ID, userId);
+        HttpSession session = request.getSession(true);
+        session.setAttribute(USER_ID, user.id());
+        session.setAttribute(ROLE, user.role().name());
+        // Spring Session ends a session that isn't used for this long (NFR-11).
+        session.setMaxInactiveInterval((int) user.role().longestUnused().toSeconds());
     }
 
     /** Signs the user out, if there is one. The session is deleted, so a copy of its ID is worth nothing either. */
@@ -50,10 +57,19 @@ public class SignedInSession implements SecurityContextRepository {
     @SuppressWarnings("deprecation") // The interface still requires this method, and its replacement calls it.
     public SecurityContext loadContext(HttpRequestResponseHolder holder) {
         SecurityContext context = SecurityContextHolder.createEmptyContext();
+        HttpSession session = holder.getRequest().getSession(false);
         userId(holder.getRequest())
                 .flatMap(users::findById)
+                .filter(user -> user.role().name().equals(session.getAttribute(ROLE)))
+                .filter(user -> !isTooOld(session, user.role()))
                 .ifPresent(user -> context.setAuthentication(signedIn(user)));
         return context;
+    }
+
+    /** Spring Session has no limit for a session that is used all the time, so this is ours (NFR-11). */
+    private static boolean isTooOld(HttpSession session, Role role) {
+        Instant start = Instant.ofEpochMilli(session.getCreationTime());
+        return !Instant.now().isBefore(start.plus(role.longestSession()));
     }
 
     @Override

@@ -20,8 +20,8 @@ Slice S0 is done: local stack (FND-01), migrations (FND-02), CI (FND-03) and the
 Slice S1 is done: the rider's home page finds stops and direct trips (PLN-01 to PLN-03, PLN-05, PLN-06, NFR-07,
 NFR-09) in a stored network (NET-01 to NET-05), and `docker compose up` loads a demo town (NET-06, `DemoNetwork`).
 Endpoints: `GET /api/stops`, `GET /api/itineraries`. Transfers come with PLN-04 (S3).
-Slice S2a is in progress (D23), in four PRs: (1) accounts, sessions and roles in the API: `POST /api/accounts` and
-`POST`, `GET` and `DELETE /api/session`; then (2) the limits on guesses and sessions, (3) the screens, (4) HTTPS.
+Slice S2a is in progress (D23, D24), in four PRs: (1) accounts, sessions and roles in the API: `POST /api/accounts` and
+`POST`, `GET` and `DELETE /api/session`, (2) the limits on guesses (`SignInLimiter`) and sessions (`Role`); then (3) the screens, (4) HTTPS.
 Each stop has its own time zone (D21, D22). The demo town has only one, so tests cover trips across zones.
 Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5 (S2 was split in D9); MVP = S0 through S3. Build S2c right after S2b: until S2c lands, confirmed
 bookings have no ledger entries.
@@ -70,9 +70,12 @@ loads only with `farebridge.load-demo-network` on (D16).
   of that list, and calls every endpoint without a session and with a forged request. `/api/operator/**` and `/api/admin/**`
   are only for their roles (ACC-03). Get the user with `@AuthenticationPrincipal User`. A `GET` must never change data,
   because only other methods are protected against forged requests (NFR-12).
+- A 401 is `NOT_SIGNED_IN` without a session ID, and `SESSION_EXPIRED` with one that no longer works (NFR-11).
+  Changing a user's role ends their session (D24).
 - A record that holds a password overrides `toString` without it: Spring logs request bodies when debugging (NFR-01).
 - The API never asks its own clock what "now" is: it runs in UTC, and times are local to a stop (D19, D21).
-  Checkout will be the exception: it must refuse a trip that has left, by comparing exact moments (BKG-01, BKG-02, D21).
+  The exceptions compare exact moments: the limits on sessions and guesses (D24), and at checkout, whether a trip has left
+  (BKG-01, BKG-02, D21). Tests let time pass by moving stored times back.
 - Stored trip minutes start in the time zone of the route's first stop, and then count real minutes (NET-04). Only
   `TripStart` turns them into real times. Don't do it in SQL: PostgreSQL has another rule for the hour that clocks repeat (D22).
 - A time in JSON is local to its own stop and has its offset, such as `2027-01-04T09:05:00-05:00`. Compare moments, not

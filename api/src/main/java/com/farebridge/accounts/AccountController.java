@@ -37,7 +37,7 @@ class AccountController {
                         HttpStatus.CONFLICT,
                         "ACCOUNT_NOT_CREATED",
                         "We can't create an account with these details. If you already have one, sign in"));
-        SignedInSession.start(request, user.id());
+        SignedInSession.start(request, user);
         return Account.of(user);
     }
 }

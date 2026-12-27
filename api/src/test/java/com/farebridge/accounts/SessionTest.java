@@ -156,7 +156,7 @@ class SessionTest extends ApiTest {
 
         assertThat(browser.cookies).doesNotContainKey(TestBrowser.SESSION);
         browser.cookies.put(TestBrowser.SESSION, copied);
-        assertNotSignedIn(browser.get("/api/session"));
+        assertExpired(browser.get("/api/session"));
         assertThat(rowsIn("spring_session")).isOne(); // The one from registering, in another browser.
     }
 
@@ -173,7 +173,7 @@ class SessionTest extends ApiTest {
 
         assertThat(victim.cookies.get(TestBrowser.SESSION)).isNotNull().isNotEqualTo(planted);
         assertThat(victim.get("/api/session").body()).isEqualTo(ANA);
-        assertNotSignedIn(attacker.get("/api/session"));
+        assertExpired(attacker.get("/api/session"));
     }
 
     /** ACC-02: a session ends with its account. */
@@ -184,7 +184,7 @@ class SessionTest extends ApiTest {
 
         jdbc.sql("DELETE FROM users").update();
 
-        assertNotSignedIn(browser.get("/api/session"));
+        assertExpired(browser.get("/api/session"));
     }
 
     /** ACC-02: é typed as one character on one device and as e with an accent on another. */
@@ -219,6 +219,11 @@ class SessionTest extends ApiTest {
         // The requests are in the log, so the check below means something.
         assertThat(output).contains("SignIn[email=ana@example.com]").contains("Registration[email=ana@example.com]");
         assertThat(output).doesNotContain("hunter2");
+    }
+
+    private static void assertExpired(HttpResponse<String> response) {
+        assertThat(response.statusCode()).isEqualTo(401);
+        assertThat(response.body()).contains("\"SESSION_EXPIRED\"");
     }
 
     private static void assertNotSignedIn(HttpResponse<String> response) {

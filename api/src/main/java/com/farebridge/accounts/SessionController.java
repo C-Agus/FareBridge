@@ -17,9 +17,11 @@ import org.springframework.web.bind.annotation.RestController;
 class SessionController {
 
     private final UserRepository users;
+    private final SignInLimiter signInLimiter;
 
-    SessionController(UserRepository users) {
+    SessionController(UserRepository users, SignInLimiter signInLimiter) {
         this.users = users;
+        this.signInLimiter = signInLimiter;
     }
 
     record SignIn(String email, String password) {
@@ -36,10 +38,12 @@ class SessionController {
         if (signIn.email() == null || signIn.password() == null) {
             throw new BadRequestException("Signing in needs an email address and a password");
         }
+        long attempt = signInLimiter.start(signIn.email());
         User user = users.findByCredentials(signIn.email(), signIn.password())
                 .orElseThrow(() -> new RequestRefusedException(
                         HttpStatus.UNAUTHORIZED, "WRONG_CREDENTIALS", "Email or password is incorrect"));
-        SignedInSession.start(request, user.id());
+        signInLimiter.succeeded(signIn.email(), attempt);
+        SignedInSession.start(request, user);
         return Account.of(user);
     }
 
