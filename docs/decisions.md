@@ -573,5 +573,10 @@ Router, the small account page and showing both password limits beforehand. The 
 - **If the API doesn't answer, nobody is called signed out.** The account page says what happened and offers to try again.
   **Cost:** if it already fails while the client loads, the header offers to sign in, also to someone who is signed in.
 - **After a change of page, the heading gets the focus, and after a failed request, the message does.** **Why:** the button
-  that had it is often gone. Listening with Orca found two problems that the scan passes: it said nothing if the button
-  disappeared at the same moment, so the focus now moves 150 ms later, and it read a focused paragraph twice.
+  that had it is often gone.
+- **Three details are only there for Orca**, found by ear by the owner and with Orca 46 and 48.1, because the scan passes
+  without them. A page lets go of the old focus and text cursor first, and its heading gets the focus 150 ms later.
+  Otherwise the new page is often silent. An error in the field that already has the focus is also announced, because Orca
+  reads a label only when its field gets the focus. And a failure is a paragraph inside the element with the focus, or it is
+  read twice. **Cost:** another version may read such an error twice, as Orca 46 does. Orca 46 also still misses a heading
+  now and then, but always says that the user signed in or out.

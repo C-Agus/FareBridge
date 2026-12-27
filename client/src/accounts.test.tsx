@@ -113,6 +113,21 @@ describe('ACC-01: creating an account', () => {
     expect(errorOf('Password')).toBe('')
   })
 
+  it('criterion 2: announces the rule each time if the focus was already in the field', async () => {
+    await open('/register')
+    fillRegister({ password: 'short' })
+    const form = screen.getByRole('form')
+    const announced = () => form.querySelector('[aria-live=polite]')?.textContent
+    press('Create account')
+    expect(announced()).toBe('') // Read with the label, because the field gets the focus.
+    fireEvent.submit(form)
+    const first = announced()
+    fireEvent.submit(form)
+    expect(first?.trim()).toBe('Use at least 12 characters.')
+    expect(announced()?.trim()).toBe('Use at least 12 characters.')
+    expect(announced()).not.toBe(first)
+  })
+
   it.each(['a'.repeat(12), 'a'.repeat(128), '🚌'.repeat(128)])('accepts the password "%s"', async (password) => {
     answerWith({ 'POST /api/accounts': { status: 201, json: RIDER } })
     await open('/register')
@@ -261,7 +276,8 @@ describe('ACC-02: signing in and out', () => {
     api.mockImplementation((request) => (request === 'DELETE /api/session' ? answer() : { json: RIDER }))
     fillSignIn()
     press('Sign in')
-    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    await focusOn('Where to?')
+    press('Sign out')
     await focusOn(`You’re not signed out yet. ${message}`)
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
 
@@ -404,6 +420,29 @@ describe('NFR-11, criterion 3: an expired session', () => {
     press('Try again')
     expect(await screen.findByText(RIDER.email)).toBeTruthy()
     await focusOn('Your account')
+  })
+})
+
+describe('NFR-07: Orca reads the heading of a new page', () => {
+  it('because a link lets go of the focus at once, before the heading gets it', async () => {
+    await open('/')
+    const link = screen.getByRole('link', { name: 'Sign in' })
+    link.focus()
+    fireEvent.click(link)
+    expect(document.activeElement).toBe(document.body)
+    await focusOn('Sign in')
+  })
+
+  it('because a button lets go of the focus before it disappears', async () => {
+    answerWith({ 'GET /api/session': { json: RIDER }, 'DELETE /api/session': NO_CONTENT })
+    await open('/')
+    const button = screen.getByRole('button', { name: 'Sign out' })
+    button.focus()
+    let wasThere = false
+    button.addEventListener('blur', () => (wasThere = button.isConnected))
+    fireEvent.click(button)
+    await focusOn('Where to?')
+    expect(wasThere).toBe(true)
   })
 })
 

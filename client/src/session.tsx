@@ -1,5 +1,6 @@
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { type User, fetchUser, isSignedOut } from './api'
+import { releaseFocus } from './page'
 
 type Session = {
   /** Null for a guest, and undefined until the API has said who it is. */
@@ -30,6 +31,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const change = useCallback((next: User | null, what: string) => {
     applied.current = ++latest.current
+    releaseFocus() // The form or button that was used disappears.
     setUser(next)
     setNews(what)
   }, [])

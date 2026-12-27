@@ -43,6 +43,8 @@ export function AccountForm(props: {
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<{ message: string; number: number } | null>(null)
+  // An error in the field that already has the focus. Orca reads a label when its field gets the focus, not when it changes.
+  const [repeated, setRepeated] = useState({ error: '', number: 0 })
   const inputs = useRef<Partial<Record<FieldName, HTMLInputElement | null>>>({})
 
   // Also for someone who was already signed in.
@@ -52,10 +54,13 @@ export function AccountForm(props: {
     if (busy) return
     const found = findErrors(values)
     setErrors(found)
+    setRepeated({ ...repeated, error: '' })
     const first = FIELD_ORDER.find((name) => found[name] !== undefined)
     if (first !== undefined) {
       setFailure(null)
-      inputs.current[first]?.focus()
+      const input = inputs.current[first]
+      if (input === document.activeElement) setRepeated({ error: found[first] ?? '', number: repeated.number + 1 })
+      input?.focus()
       return
     }
     setShowPassword(false) // Browsers remember what was typed in a field that isn't for a password.
@@ -105,6 +110,10 @@ export function AccountForm(props: {
         </p>
       )}
       {failure && <Failure key={failure.number} message={failure.message} />}
+      <p className="visually-hidden" aria-live="polite">
+        {/* Orca skips the same text the second time, so every second one ends in a space that it doesn't read (D22). */}
+        {repeated.error && (repeated.number % 2 === 0 ? repeated.error : `${repeated.error}\u00a0`)}
+      </p>
       {withName && (
         <div className="field">
           <FieldLabel htmlFor={`${id}-name`} text="Name" error={errors.name} />

@@ -91,7 +91,8 @@ loads only with `farebridge.load-demo-network` on (D16).
   with their offsets, never between two local times. Money is formatted by
   `formatMoney`, without floating point.
 - Pages are routes in `App.tsx` (React Router). Each one sets its title with `usePageTitle` and has one `<h2 tabIndex={-1}>`, which
-  gets the focus after a change of page (`useFocusOnNewPage`).
+  gets the focus after a change of page (`useFocusOnNewPage`). Anything else that removes what has the focus calls
+  `releaseFocus` first, or Orca says nothing (D25).
 - `useSession` knows who is signed in, but a session can end at any time. A page that needs an account calls `refresh`, and
   if nobody is signed in, sends the user to `/sign-in` with a `SignInRequest`, as `AccountPage` does (NFR-11).
 - Show a request that failed with `Failure`, which takes the focus.
