@@ -36,6 +36,9 @@ class SecurityConfig {
                 .csrf(csrf -> csrf.spa())
                 .securityContext(context -> context.securityContextRepository(session))
                 .exceptionHandling(e -> e.authenticationEntryPoint(errors).accessDeniedHandler(errors))
+                // Over HTTPS, browsers are told to use nothing else for this host for a year. The web client's nginx
+                // says the same. Other hosts under the same domain are not our decision.
+                .headers(headers -> headers.httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(false)))
                 // SessionController signs out. Spring's own address would be one that no test lists.
                 .logout(AbstractHttpConfigurer::disable)
                 // Would keep a refused request in a session, to repeat it after signing in on a page of Spring's own.

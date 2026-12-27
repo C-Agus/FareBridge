@@ -580,3 +580,26 @@ Router, the small account page and showing both password limits beforehand. The 
   reads a label only when its field gets the focus. And a failure is a paragraph inside the element with the focus, or it is
   read twice. **Cost:** another version may read such an error twice, as Orca 46 does. Orca 46 also still misses a heading
   now and then, but always says that the user signed in or out.
+
+## D26 — HTTPS: who checks it, and what happens to plain HTTP
+
+*2026-12-27.* **Decided**, for NFR-13. The setting, off by default and on in the local stack, is from the backlog (D18). This is
+how it is built:
+
+- **The proxy of the host handles HTTPS and says so in `X-Forwarded-Proto`.** Our web server and API have no certificate.
+  **Why:** hosting platforms do this for you and renew the certificate. **Cost:** a host whose proxy doesn't send that header
+  redirects forever, and the API refuses everything. That fails safely, and is easy to notice.
+- **The setting is `ALLOW_HTTP`**, for the web server and the API. **Why:** a deployment that forgets it is protected.
+  **Cost:** running the API without Docker needs `ALLOW_HTTP=true`.
+- **Pages are redirected to HTTPS, but the API refuses plain HTTP** with a 403, `HTTPS_REQUIRED`. **Why:** people type
+  addresses without `https://`. A program that sends a password over plain HTTP has already exposed it, and a redirect would
+  hide that mistake. The API checks it itself, before anything else, so it is also protected without the web server.
+  **Cost:** a host's health check has to send `X-Forwarded-Proto: https` too.
+- **Cookies are `Secure` whenever the request came over HTTPS**, so the browser never sends them over plain HTTP. With the
+  setting off, that is always.
+- **Browsers are told to use only HTTPS for this host for a year** (`Strict-Transport-Security`), as
+  [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html) recommends.
+  **Why:** the redirect itself is sent over plain HTTP, where someone in the network could change it. It leaves out other hosts under the
+  same domain, which may not be ours. **Cost:** once a browser has seen it, the host can't go back to plain HTTP for a year.
+- **`X-Forwarded-Proto` can be faked by whoever reaches the containers directly.** The API only believes it from a private
+  network, and the web server always does. Someone who fakes it only gives up their own protection.

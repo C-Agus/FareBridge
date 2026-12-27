@@ -14,7 +14,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** FND-01, criterion 2 (API side): the API reports its health, including the database. */
-@SpringBootTest
+@SpringBootTest(properties = "farebridge.allow-http=true")
 @AutoConfigureMockMvc
 class HealthEndpointTest {
 

@@ -25,6 +25,8 @@ services:
       DB_URL: jdbc:postgresql://db:5432/farebridge
       DB_USER: farebridge
       DB_PASSWORD: ${DB_PASSWORD:-farebridge}
+      # On here, off everywhere else (NFR-13).
+      ALLOW_HTTP: ${ALLOW_HTTP:-true}
       # On here, off everywhere else (NET-06). It only loads into an empty network.
       LOAD_DEMO_NETWORK: ${LOAD_DEMO_NETWORK:-true}
     ports:
@@ -36,6 +38,8 @@ services:
   # No depends_on: the client has to load, and say so, when the API is down (FND-01).
   web:
     build: ./client
+    environment:
+      ALLOW_HTTP: ${ALLOW_HTTP:-true}
     ports:
       - "127.0.0.1:${WEB_PORT:-3000}:80"
 

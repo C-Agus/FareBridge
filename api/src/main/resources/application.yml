@@ -1,3 +1,7 @@
+server:
+  # Believes the proxy in front about whether a request came over HTTPS, if the proxy is in a private network (NFR-13).
+  forward-headers-strategy: native
+
 spring:
   application:
     name: farebridge-api
@@ -45,5 +49,7 @@ logging:
     org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver: info
 
 farebridge:
+  # Plain HTTP sends passwords and sessions unprotected. Only for local development: docker-compose.yml turns it on (NFR-13).
+  allow-http: ${ALLOW_HTTP:false}
   # Loads the fictional demo town at startup, if the network is empty (NET-06). docker-compose.yml turns it on.
   load-demo-network: ${LOAD_DEMO_NETWORK:false}

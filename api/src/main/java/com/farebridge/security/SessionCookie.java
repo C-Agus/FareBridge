@@ -9,7 +9,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Reads and writes the session cookie (ACC-02). By default scripts can't read it, and other websites' forms don't send
- * it ({@code HttpOnly} and {@code SameSite=Lax}).
+ * it ({@code HttpOnly} and {@code SameSite=Lax}). If the request came over HTTPS, the browser never sends it over plain
+ * HTTP ({@code Secure}, NFR-13).
  */
 @Component
 class SessionCookie extends DefaultCookieSerializer {
