@@ -43,8 +43,8 @@ still starting, it says that the API is unavailable; reload after a few seconds.
 Stop with `Ctrl+C`. `docker compose down` removes the containers and keeps the data; add `--volumes` to
 delete the data too. If a port is taken, copy `.env.example` to `.env` and change it there.
 
-The local stack uses plain HTTP. Anywhere else the app only works over HTTPS, unless `ALLOW_HTTP=true` is set. It needs a proxy
-in front that has a certificate and sends `X-Forwarded-Proto`, as hosting platforms do.
+The local stack uses plain HTTP, because `docker-compose.yml` sets `ALLOW_HTTP=true`. Without that setting, or with `false`, the app
+only works over HTTPS, behind a proxy that has a certificate and sends `X-Forwarded-Proto`, as hosting platforms do.
 
 ### Demo town
 
