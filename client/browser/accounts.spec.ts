@@ -137,7 +137,8 @@ test('NFR-07, criterion 3: creating an account and signing out work with only th
   await tabTo(page, 'Sign in', YELLOW)
   await tabTo(page, 'Create account', YELLOW)
   await page.keyboard.press('Enter')
-  expect(await focused(page)).toBe('Create an account')
+  await expect(page.locator(':focus')).toHaveText('Create an account')
+  await focused(page)
 
   await tabTo(page, 'Name (required)')
   await page.keyboard.type(RIDER.name)
@@ -174,7 +175,7 @@ test('NFR-07, criterion 3: creating an account and signing out work with only th
   await page.keyboard.press('Shift+Tab')
   expect(await focused(page, YELLOW)).toBe('Your account')
   await page.keyboard.press('Enter')
-  await expect(page.locator(':focus')).toHaveText('Your account')
+  await expect(page.locator('main :focus')).toHaveText('Your account')
   await expect(page.getByText(RIDER.email)).toBeVisible()
 
   await page.keyboard.press('Shift+Tab')
@@ -188,7 +189,8 @@ test('NFR-07, criterion 3: signing in works with only the keyboard, also after a
   answers['POST /api/session'] = WRONG_CREDENTIALS
   session = SESSION_EXPIRED
   await open(page, '/account')
-  expect(await focused(page)).toBe('Sign in')
+  await expect(page.locator('main :focus')).toHaveText('Sign in')
+  await focused(page)
   await expect(page.locator(':focus')).toHaveAccessibleDescription('Your session has expired. Sign in again to continue')
 
   await tabTo(page, 'Email (required)')
@@ -204,7 +206,7 @@ test('NFR-07, criterion 3: signing in works with only the keyboard, also after a
   await page.keyboard.type('three small boats') // Replaces the old one, which Tab selected.
   await page.keyboard.press('Enter')
   // Back to where the session had expired (NFR-11, criterion 3).
-  await expect(page.locator(':focus')).toHaveText('Your account')
+  await expect(page.locator('main :focus')).toHaveText('Your account')
   await expect(page).toHaveURL('/account')
   expect(sent[1]?.body).toEqual({ email: RIDER.email, password: 'three small boats' })
 })

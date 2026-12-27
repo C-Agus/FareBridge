@@ -8,8 +8,8 @@ append-only ledger that reconciles to the cent.
 Slice S0 is done: the three tiers run together locally, the API applies its database migrations, and
 CI checks every pull request. Slice S1 is done: riders can [search for direct trips](#try-a-trip-search) in a
 [demo town](#demo-town), with times, operator and fare. Each stop
-has its own time zone, so a trip can cross from one into another. Slice S2a is in progress: the API has accounts, sessions
-and roles, and the screens for them come next. Built with an AI coding agent (Claude) under human review: every change is an issue, a branch and
+has its own time zone, so a trip can cross from one into another. Slice S2a is in progress: riders can
+[create an account and sign in](#try-an-account), and HTTPS comes next. Built with an AI coding agent (Claude) under human review: every change is an issue, a branch and
 a pull request that the owner reviews and merges (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 **Origin:** FareBridge began as a CEN4020 Software Engineering project at Florida State University
@@ -104,6 +104,19 @@ local to their stop, with the offset from UTC: `2027-01-04T09:05:00-05:00` is 9:
 `{"cents":200,"currency":"USD"}` is $2.00. Errors have two fields, a `code` and a `message`.
 Any other address answers `NOT_SIGNED_IN` until you sign in, even one that doesn't exist.
 
+### Try an account
+
+With the stack running, open <http://localhost:3000>:
+
+1. Choose **Create account** and fill in the form. Any address works, such as `you@example.com`, because no email is sent. The
+   password needs 12 to 128 characters.
+2. You are signed in, and back at the trip search. **Your account** shows your name, email and account type.
+3. Choose **Sign out**, then **Sign in** with the same address and password.
+
+<img src="docs/screenshots/desktop-register.png" alt="The form to create an account, with a name, email and password" width="720">
+
+After 10 wrong passwords in 15 minutes, an address has to wait. A rider's session ends after 7 days without use, or after 30 days.
+
 ### Tests
 
 Every pull request runs all of these in [GitHub Actions](.github/workflows/ci.yml). To run them yourself:
@@ -129,7 +142,7 @@ The API tests create their own temporary databases and never touch the developme
 
 ## Backlog at a glance
 
-67 requirements after eight elicitation passes, organised into **thin slices**: increments that
+67 requirements after nine elicitation passes, organised into **thin slices**: increments that
 each work end to end through all three tiers and can be demoed.
 
 ```mermaid
@@ -170,7 +183,7 @@ person does (NFR-07).
 | [`backlog/requirements.yaml`](backlog/requirements.yaml) | Source of truth for the backlog |
 | [`backlog/backlog.csv`](backlog/backlog.csv) | Flat export of the backlog |
 | [`tools/build_backlog.py`](tools/build_backlog.py) | Validates the backlog and generates the docs and CSV |
-| [`docs/screenshots/`](docs/screenshots/) | The trip search as it looks now |
+| [`docs/screenshots/`](docs/screenshots/) | The app as it looks now |
 | [`docs/wireframes/`](docs/wireframes/) | Early UI sketches from elicitation |
 | [`prompts/`](prompts/) | The LLM used and the prompts that produced this backlog |
 

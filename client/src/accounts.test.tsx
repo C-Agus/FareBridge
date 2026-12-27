@@ -310,6 +310,16 @@ describe('NFR-11, criterion 3: an expired session', () => {
     expect(screen.getByRole('link', { name: 'Sign in' })).toBeTruthy()
   })
 
+  it('leaves the focus on a message that is there before the heading gets it', async () => {
+    answerWith({ 'GET /api/session': { json: RIDER } })
+    await open('/')
+    api.mockReturnValueOnce(SERVER_ERROR)
+    fireEvent.click(screen.getByRole('link', { name: 'Your account' }))
+    await focusOn(SERVER_ERROR.json.message)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(document.activeElement?.textContent).toBe(SERVER_ERROR.json.message)
+  })
+
   it('isn’t confused with an API that doesn’t answer', async () => {
     answerWith({ 'GET /api/session': SERVER_ERROR })
     await open('/account')
