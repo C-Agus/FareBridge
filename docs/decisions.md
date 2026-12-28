@@ -679,7 +679,7 @@ $0.13 and the operator $1.12. Checkout already shows this split (BKG-01), before
   should type a real card into a demo, and with a real provider its own form asks for it, so that card numbers never reach our server.
 - **A free trip is booked without a payment**, because there is nothing to charge, and providers refuse an amount of zero.
 - **A trip can be bought until the moment it leaves the rider's first stop**, by the API's clock (D21).
-- **Only riders can book.** An account has one role (D23), so staff need a second account for their own trips. **Why:** the
-  backlog gives checkout to riders, and opening it later is easier than closing it.
+- **Only riders can book.** An account has one role (D23), so staff and admins need a second account for their own trips.
+  Decided by the owner. **Why:** it keeps work access apart from personal trips, and opening it later is easier than closing it.
 - **A booking reference has 8 random characters, without those that look alike**, such as 0 and O. **Why:** it can be read aloud, and
   doesn't tell how many bookings there are.
