@@ -683,3 +683,27 @@ $0.13 and the operator $1.12. Checkout already shows this split (BKG-01), before
   Decided by the owner. **Why:** it keeps work access apart from personal trips, and opening it later is easier than closing it.
 - **A booking reference has 8 random characters, without those that look alike**, such as 0 and O. **Why:** it can be read aloud, and
   doesn't tell how many bookings there are.
+
+## D31 — Checkout and ticket screens: the address names the trip, and the tab remembers the purchase
+
+*2026-12-28.* **Proposed**, for BKG-01, BKG-02 and BKG-05, and reviewed in the same pull request:
+
+- **The address of checkout names the rides**, such as `/checkout?ride=12_2027-01-04_1_3`. **Why:** signing in, reloading and going back
+  then keep the trip without anything stored. Prices and times aren't in it: the API looks them up each time (D28).
+- **The checkout ID stays in this browser tab until the trip is booked.** **Why:** if the answer to a payment gets lost, a rider may
+  reload the page or have to sign in again. With a new ID, that would be a second purchase. After the booking it is forgotten,
+  so that the same trip can be bought again for somebody else.
+- **After such a payment, checkout first asks the API what became of it** (`GET /api/checkout/<checkout ID>`). If it worked, the rider
+  gets the ticket, even if the trip has left or changed since. If that isn't known yet, the page says so. A rider who went to another
+  page while paying is told too. **Why:** otherwise "this trip has already left" would hide a trip that the rider paid for. **Known limit:** a rider who opens a new tab instead starts a
+  new purchase. The first one is still finished (D30), and My trips (BKG-06) will show it.
+- **Without a clear answer to a payment, the page says that it isn't confirmed and that trying again is safe**, never that nothing was
+  charged.
+- **If the trip changed before the payment, checkout shows the new version** below the message, and the rider pays for that or leaves.
+- **A ticket has its own address, `/tickets/<reference>`, and only the rider who booked it can open it.** For anyone else the answer is
+  the same as for a reference that doesn't exist. **Why:** a reference is short and shown to drivers, so it must not be enough to
+  see where somebody travels.
+- **The ticket shows times and fares as sold, but the names of today** (D28), because the rider looks for the name on the sign.
+- **After paying, the ticket's heading is "Your trip is booked".** **Why:** Orca reads the heading of a new page, but not always
+  a notice below it.
+- **The two test cards are choices on the page**, and it says that no real money moves.

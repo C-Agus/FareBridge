@@ -29,7 +29,7 @@ class SecurityConfig {
                         .requestMatchers("/api/operator/**").hasRole(Role.OPERATOR_STAFF.name())
                         .requestMatchers("/api/admin/**").hasRole(Role.PLATFORM_ADMIN.name())
                         // Only riders buy trips. An account has one role, so staff need another one for that (BKG-01).
-                        .requestMatchers("/api/checkout", "/api/bookings").hasRole(Role.RIDER.name())
+                        .requestMatchers("/api/checkout", "/api/checkout/**", "/api/bookings", "/api/bookings/**").hasRole(Role.RIDER.name())
                         // Lets the error page describe a request that already failed. It can't be requested directly.
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .anyRequest().authenticated())

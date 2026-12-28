@@ -1,25 +1,16 @@
 import { type ReactNode, useEffect, useRef } from 'react'
-import type { Itinerary, Leg, SearchResult, Stop } from './api'
+import { Link } from 'react-router'
+import type { Itinerary, SearchResult, Stop } from './api'
 import { formatMoney, stopInWords } from './format'
 import type { Search } from './search'
-import { type ExactTime, dayNote, formatDate, formatDuration, formatTime, fromApi, minutesBetween, zoneName } from './localTime'
+import { type ExactTime, formatDate, fromApi } from './localTime'
+import { LegStrip, type Show, type ShownTime, rideInWords, spoken, timesOf, written } from './rides'
 
 /** What a search ended with. The number tells two searches apart. */
 export type Outcome = { number: number } & (
   | { kind: 'answered'; search: Search; result: SearchResult }
   | { kind: 'failed'; message: string }
 )
-
-/** One of the API's times, in words. */
-type ShownTime = {
-  /** "9:05 AM" */
-  clock: string
-  /** "EST" for the eye and "Eastern Standard Time" for the ear. Null if every time shown is in the same zone. */
-  zone: { short: string; long: string } | null
-  /** Such as "(next day)", for a time that isn't on the date searched. Empty for one that is. */
-  day: string
-}
-type Show = (dateTime: string, stop: Stop) => ShownTime
 
 export function Results({ outcome, onSearchLater }: { outcome: Outcome; onSearchLater: (search: Search, when: ExactTime) => void }) {
   if (outcome.kind === 'failed') {
@@ -34,7 +25,13 @@ export function Results({ outcome, onSearchLater }: { outcome: Outcome; onSearch
   const { search, result } = outcome
   const { window, itineraries } = result
   const count = itineraries.length
-  const show = showTimesOf(search, result)
+  const show = timesOf(
+    itineraries.flatMap((itinerary) => itinerary.legs),
+    [
+      [window.from, search.from],
+      [window.until, search.from],
+    ],
+  )(fromApi(window.from).date)
   const start = show(window.from, search.from)
   const end = show(window.until, search.from)
 
@@ -85,6 +82,12 @@ export function Results({ outcome, onSearchLater }: { outcome: Outcome; onSearch
               <p className="fare" aria-hidden="true">
                 {formatMoney(itinerary.total)}
               </p>
+              <Link className="secondary book" to={checkoutAddress(itinerary)}>
+                Book{' '}
+                <span className="visually-hidden">
+                  the trip that leaves at {spoken(show(itinerary.legs[0].departure, itinerary.legs[0].from))}
+                </span>
+              </Link>
             </li>
           ))}
         </ol>
@@ -113,40 +116,14 @@ function searchInWords({ from, to }: Search, startsAt: string, start: ShownTime,
   return `From ${stopInWords(from)}, to ${stopInWords(to)}. Leaving ${day}, between ${spoken(start)} and ${spoken(end)}.`
 }
 
-/**
- * The itinerary as sentences, for screen readers. They would read the drawing below in many short pieces, such as
- * "Leaves", "9:05 AM" and "Home".
- */
+/** The itinerary as sentences, for screen readers. */
 function inWords({ legs, total }: Itinerary, show: Show): string {
-  const rides = legs.map((leg) => {
-    const leaves = `Leaves ${leg.from.name} at ${spoken(show(leg.departure, leg.from))}`
-    const arrives = `arrives at ${leg.to.name} at ${spoken(show(leg.arrival, leg.to))}`
-    const duration = formatDuration(minutesBetween(leg.departure, leg.arrival))
-    return `${leaves}, ${arrives}. ${modeName(leg.mode)} by ${leg.operator.name}, ${duration}.`
-  })
-  return `${rides.join(' ')} Fare ${formatMoney(total)}.`
+  return `${legs.map((leg) => rideInWords(leg, show)).join(' ')} Fare ${formatMoney(total)}.`
 }
 
-/** One ride, drawn like the line on a route map: where it leaves, who runs it, where it arrives. */
-function LegStrip({ leg, show }: { leg: Leg; show: Show }) {
-  return (
-    <div className="leg">
-      <p className="call">
-        <CallTime time={show(leg.departure, leg.from)} />
-        <span className="call-stop">{leg.from.name}</span>
-      </p>
-      <p className="ride">
-        <span className="duration">{formatDuration(minutesBetween(leg.departure, leg.arrival))}</span>
-        <span className="operator">
-          <span className="operator-name">{leg.operator.name}</span> <span className="mode">{modeName(leg.mode)}</span>
-        </span>
-      </p>
-      <p className="call">
-        <CallTime time={show(leg.arrival, leg.to)} />
-        <span className="call-stop">{leg.to.name}</span>
-      </p>
-    </div>
-  )
+/** The address of checkout names the rides, so that signing in, reloading and sharing keep the trip (BKG-01). */
+function checkoutAddress({ legs }: Itinerary): string {
+  return `/checkout?${new URLSearchParams(legs.map((leg) => ['ride', leg.ride]))}`
 }
 
 function StopLabel({ stop }: { stop: Stop }) {
@@ -156,55 +133,4 @@ function StopLabel({ stop }: { stop: Stop }) {
       {stop.description && <span className="stop-description">{stop.description}</span>}
     </>
   )
-}
-
-function CallTime({ time: { clock, zone, day } }: { time: ShownTime }) {
-  return (
-    <span className="call-time">
-      {clock}
-      {zone && <span className="time-note"> {zone.short}</span>}
-      {day && <span className="time-note"> {day}</span>}
-    </span>
-  )
-}
-
-/**
- * How to show the times of one result. They name their time zones as soon as any two differ (PLN-03): between two
- * stops, or on a night when the clocks change, when "EDT" and "EST" tell apart the two 1:30s.
- */
-function showTimesOf({ from }: Search, { window, itineraries }: SearchResult): Show {
-  const names = new Set([zoneName(window.from, from.timeZone, 'short'), zoneName(window.until, from.timeZone, 'short')])
-  for (const leg of itineraries.flatMap((itinerary) => itinerary.legs)) {
-    names.add(zoneName(leg.departure, leg.from.timeZone, 'short'))
-    names.add(zoneName(leg.arrival, leg.to.timeZone, 'short'))
-  }
-  const searchedDate = fromApi(window.from).date
-
-  return (dateTime, { timeZone }) => {
-    const { date, time } = fromApi(dateTime)
-    const day = dayNote(date, searchedDate)
-    return {
-      clock: formatTime(time),
-      zone:
-        names.size === 1
-          ? null
-          : { short: zoneName(dateTime, timeZone, 'short'), long: zoneName(dateTime, timeZone, 'long') },
-      day: day && `(${day})`,
-    }
-  }
-}
-
-/** "9:05 AM EST (next day)" */
-function written({ clock, zone, day }: ShownTime): string {
-  return [clock, zone?.short, day].filter(Boolean).join(' ')
-}
-
-/** "9:05 AM Eastern Standard Time (next day)", because a screen reader may spell out "EST" or read it as a word. */
-function spoken({ clock, zone, day }: ShownTime): string {
-  return [clock, zone?.long, day].filter(Boolean).join(' ')
-}
-
-/** "BUS" becomes "Bus". */
-function modeName(mode: string): string {
-  return mode.charAt(0) + mode.slice(1).toLowerCase()
 }

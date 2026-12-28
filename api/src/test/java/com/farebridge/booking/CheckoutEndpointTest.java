@@ -25,7 +25,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 
-/** BKG-01, BKG-02 and BKG-04: GET /api/checkout and POST /api/bookings, with the API's own clock. */
+/** BKG-01, BKG-02, BKG-04 and BKG-05: GET /api/checkout, GET /api/checkout/{id}, POST /api/bookings and GET /api/bookings/{reference}, with the API's own clock. */
 class CheckoutEndpointTest extends ApiTest {
 
     private static final String CHECKOUT_ID = "0b0e2c4e-6f0a-4c39-8f0f-2f6d3a1f7c55";
@@ -129,6 +129,77 @@ class CheckoutEndpointTest extends ApiTest {
         assertThat(rowsIn("payments")).isEqualTo(1);
     }
 
+    /** BKG-04: a rider who never got the answer can find out what became of the payment. Another rider can't. */
+    @Test
+    void tellsWhatBecameOfACheckout() {
+        TestBrowser browser = signedIn(Role.RIDER);
+        String address = "/api/checkout/" + CHECKOUT_ID;
+        assertThat(browser.get(address).body()).isEqualTo("{\"status\":\"NONE\",\"reference\":null}");
+
+        String reference = book(browser);
+        assertThat(browser.get(address).body())
+                .isEqualTo("{\"status\":\"CONFIRMED\",\"reference\":\"" + reference + "\"}");
+        assertThat(anotherRider().get(address).body()).isEqualTo("{\"status\":\"NONE\",\"reference\":null}");
+
+        jdbc.sql("UPDATE bookings SET status = 'PENDING'").update();
+        assertThat(browser.get(address).body()).isEqualTo("{\"status\":\"PENDING\",\"reference\":null}");
+        assertThat(browser.get("/api/checkout/1").statusCode()).isEqualTo(400);
+    }
+
+    private TestBrowser anotherRider() {
+        jdbc.sql("""
+                        INSERT INTO users (name, email, password_hash, role)
+                        SELECT 'Kim', 'kim@example.com', password_hash, role FROM users""")
+                .update();
+        TestBrowser browser = newBrowser();
+        browser.signIn("kim@example.com", TestBrowser.PASSWORD);
+        return browser;
+    }
+
+    /** BKG-05, criteria 1 and 2: the whole reply, as it was sold, but with the names of today (D28). */
+    @Test
+    void theTicketShowsWhatWasBooked() {
+        TestBrowser browser = signedIn(Role.RIDER);
+        String reference = book(browser);
+        jdbc.sql("UPDATE operator_fares SET amount_cents = 999").update();
+        jdbc.sql("UPDATE stops SET time_zone = 'America/Denver', name = name || ' Plaza'").update();
+
+        HttpResponse<String> response = browser.get("/api/bookings/" + reference);
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).isEqualTo("""
+                {"reference":"%s","legs":[{"operator":{"id":1,"name":"City Bus"},"mode":"BUS",\
+                "from":{"id":1,"name":"Tallahassee Plaza","description":null,"timeZone":"America/New_York"},\
+                "to":{"id":2,"name":"Pensacola Plaza","description":null,"timeZone":"America/Chicago"},\
+                "departure":"2099-01-05T09:00:00-05:00","arrival":"2099-01-05T11:00:00-06:00",\
+                "fare":{"cents":125,"currency":"USD"}}],"total":{"cents":125,"currency":"USD"}}""".formatted(reference));
+    }
+
+    /** BKG-05: nobody else's, and nothing that wasn't paid for. The answer doesn't tell that it exists. */
+    @Test
+    void thereIsNoTicketForAnotherRiderOrAnUnpaidBooking() {
+        TestBrowser browser = signedIn(Role.RIDER);
+        String reference = book(browser);
+
+        assertNoTicket(anotherRider(), reference);
+        assertNoTicket(browser, "22222222");
+        jdbc.sql("UPDATE bookings SET status = 'PENDING'").update();
+        assertNoTicket(browser, reference);
+    }
+
+    private void assertNoTicket(TestBrowser browser, String reference) {
+        assertError(
+                browser.get("/api/bookings/" + reference),
+                404,
+                "TICKET_NOT_FOUND",
+                "You have no ticket with this booking reference");
+    }
+
+    private String book(TestBrowser browser) {
+        HttpResponse<String> response = browser.send("POST", "/api/bookings", payment(browser, "TEST_CARD_APPROVED"));
+        return parse(response).get("reference").asString();
+    }
+
     /** BKG-02, criterion 2. */
     @Test
     void aDeclineIsExplainedAndNothingIsBooked() {
@@ -174,6 +245,8 @@ class CheckoutEndpointTest extends ApiTest {
 
         assertError(browser.get("/api/checkout?ride=" + RIDE), 403, "FORBIDDEN", "Your account can't do this");
         assertError(browser.send("POST", "/api/bookings", "{}"), 403, "FORBIDDEN", "Your account can't do this");
+        assertError(browser.get("/api/checkout/" + CHECKOUT_ID), 403, "FORBIDDEN", "Your account can't do this");
+        assertError(browser.get("/api/bookings/K7QF2MXT"), 403, "FORBIDDEN", "Your account can't do this");
     }
 
     private String payment(TestBrowser browser, String method) {

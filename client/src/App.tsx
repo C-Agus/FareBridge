@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Link, Route, Routes } from 'react-router'
 import { AccountPage } from './AccountPage'
+import { CheckoutPage } from './CheckoutPage'
 import { Register } from './Register'
 import { SignIn } from './SignIn'
 import { SiteHeader } from './SiteHeader'
+import { TicketPage } from './TicketPage'
 import { TripSearch } from './TripSearch'
 import { type ApiHealth, fetchApiHealth } from './health'
 import { useFocusOnNewPage, usePageTitle } from './page'
@@ -36,6 +38,8 @@ function Site() {
           <Route path="/register" element={<Register />} />
           <Route path="/sign-in" element={<SignIn />} />
           <Route path="/account" element={<AccountPage />} />
+          <Route path="/checkout" element={<CheckoutPage />} />
+          <Route path="/tickets/:reference" element={<TicketPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

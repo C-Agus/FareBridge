@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Start the whole stack with Docker and check it end to end (FND-01, NET-06, PLN-01, PLN-02, PLN-03, ACC-01,
-ACC-02, NFR-13).
+ACC-02, BKG-01, BKG-02, BKG-05, NFR-13).
 
 Usage:
     python tools/smoke_test.py
@@ -10,6 +10,7 @@ ports and removes everything it created, so it never touches your development st
 """
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import re
@@ -19,6 +20,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -115,6 +117,39 @@ def check_accounts() -> None:
     check("NFR-13.4  signing in works on localhost over plain HTTP", answer[0] == 200, answer)
     answer = browser.send("GET", "/api/session")
     check("ACC-02.1  the session is used for the next request", answer[0] == 200, answer)
+
+
+def next_monday() -> str:
+    """At least a week away, so that its buses haven't left in any time zone."""
+    today = datetime.date.today()
+    return (today + datetime.timedelta(days=14 - today.weekday())).isoformat()
+
+
+def check_booking() -> None:
+    """Books a trip as the web client does, signed in with the account from check_accounts."""
+    browser = Browser()
+    browser.send("GET", "/api/session")
+    browser.send("POST", "/api/session", CREDENTIALS)
+    search = f"/api/itineraries?from={stop_id('Home')}&to={stop_id('Campus')}&date={next_monday()}&time=09:00"
+    leg = json.loads(get(search)[1])["itineraries"][0]["legs"][0]
+    answer = browser.send("GET", f"/api/checkout?ride={leg['ride']}")
+    checkout = json.loads(answer[1])
+    shares = [share["amount"]["cents"] for share in checkout.get("operatorShares", [])]
+    check("BKG-01.2  checkout shows a $2.00 trip, of which the operator gets $1.80 and the platform $0.20",
+          answer[0] == 200 and checkout["total"]["cents"] == 200 and shares == [180]
+          and checkout["platformFee"]["cents"] == 20, answer)
+    payment = {"checkoutId": str(uuid.uuid4()), "rides": [leg["ride"]], "fingerprint": checkout["fingerprint"],
+               "paymentMethod": "TEST_CARD_APPROVED"}
+    first = browser.send("POST", "/api/bookings", payment)
+    check("BKG-02.1  paying books the trip", first[0] == 201, first)
+    answer = browser.send("POST", "/api/bookings", payment)
+    check("BKG-04.1  paying again gives the same booking", answer == first, answer)
+    reference = json.loads(first[1])["reference"]
+    answer = browser.send("GET", f"/api/bookings/{reference}")
+    ticket = json.loads(answer[1])
+    check("BKG-05.1  the ticket shows the trip and the total paid",
+          answer[0] == 200 and ticket["reference"] == reference and ticket["total"]["cents"] == 200
+          and ticket["legs"][0]["departure"] == leg["departure"], answer)
 
 
 def check_https_only() -> None:
@@ -222,6 +257,7 @@ def main() -> int:
         search = f"/api/itineraries?from={stop_id('Home')}&to={stop_id('Campus')}&date=2027-01-04&time=09:00"
         expect("PLN-03    a search from Home to Campus finds the buses", search, finds_the_buses_to_campus, 10)
         check_accounts()
+        check_booking()
         compose("stop", "api")
         expect("FND-01.3  with the API stopped, health answers 502", "/api/health", lambda a: a[0] == 502, 30)
         expect("FND-01.3  with the API stopped, the home page still loads", "/", is_home_page, 10)

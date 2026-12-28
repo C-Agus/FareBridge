@@ -17,7 +17,26 @@ export type Leg = {
   fare: Money
 }
 
-export type Itinerary = { legs: [Leg, ...Leg[]]; total: Money }
+/** A ride that can be booked has a name for the API (BKG-03). */
+export type OfferedLeg = Leg & { ride: string }
+
+export type Itinerary = { legs: [OfferedLeg, ...OfferedLeg[]]; total: Money }
+
+/** What the rider is about to pay, and who gets it (BKG-01). The shares and the fee add up to the total. */
+export type Checkout = Itinerary & {
+  /** The platform's rate in hundredths of a percent. */
+  commissionBasisPoints: number
+  operatorShares: { operator: Leg['operator']; amount: Money }[]
+  platformFee: Money
+  /** Goes back with the payment, so that nobody pays for something else than what they saw (D30). */
+  fingerprint: string
+}
+
+/** There is no real card: the provider is a mock (BKG-02). */
+export type PaymentMethod = 'TEST_CARD_APPROVED' | 'TEST_CARD_DECLINED'
+
+/** A trip that was paid for (BKG-05). */
+export type Ticket = { reference: string; legs: Leg[]; total: Money }
 
 /** What was found, and the departure times that the search covered, in the local time of the origin. */
 export type SearchResult = { window: { from: string; until: string }; itineraries: Itinerary[] }
@@ -61,6 +80,38 @@ export function fetchItineraries(
   })
   if (search.offset !== undefined) query.set('offset', search.offset)
   return request(`/api/itineraries?${query}`, { signal }, (body) => (isSearchResult(body) ? body : null))
+}
+
+/** What booking these rides would cost now. */
+export function fetchCheckout(rides: string[]): Promise<Checkout> {
+  const query = new URLSearchParams(rides.map((ride) => ['ride', ride]))
+  return request(`/api/checkout?${query}`, {}, (body) => (isCheckout(body) ? body : null))
+}
+
+/** Pays once for each checkout ID, however often it is sent (BKG-04). Returns the booking reference. */
+export function pay(payment: {
+  checkoutId: string
+  rides: string[]
+  fingerprint: string
+  paymentMethod: PaymentMethod
+}): Promise<string> {
+  return request('/api/bookings', { method: 'POST', body: payment }, (body) =>
+    isObject(body) && typeof body.reference === 'string' ? body.reference : null,
+  )
+}
+
+/** The reference if the checkout was paid for, "pending" while that isn't known yet, or "none" if nothing was sold. */
+export function fetchOutcome(checkoutId: string): Promise<{ reference: string } | 'pending' | 'none'> {
+  return request(`/api/checkout/${encodeURIComponent(checkoutId)}`, {}, (body) => {
+    if (!isObject(body)) return null
+    if (body.status === 'CONFIRMED' && typeof body.reference === 'string') return { reference: body.reference }
+    if (body.status === 'PENDING') return 'pending'
+    return body.status === 'NONE' ? 'none' : null
+  })
+}
+
+export function fetchTicket(reference: string): Promise<Ticket> {
+  return request(`/api/bookings/${encodeURIComponent(reference)}`, {}, (body) => (isTicket(body) ? body : null))
 }
 
 /** Who is signed in. Fails with a code that `isSignedOut` knows if nobody is. */
@@ -193,12 +244,14 @@ function isDateTime(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$/.test(value)
 }
 
+function isOperator(value: unknown): value is Leg['operator'] {
+  return isObject(value) && typeof value.id === 'number' && typeof value.name === 'string'
+}
+
 function isLeg(value: unknown): value is Leg {
   return (
     isObject(value) &&
-    isObject(value.operator) &&
-    typeof value.operator.id === 'number' &&
-    typeof value.operator.name === 'string' &&
+    isOperator(value.operator) &&
     typeof value.mode === 'string' &&
     isStop(value.from) &&
     isStop(value.to) &&
@@ -208,8 +261,37 @@ function isLeg(value: unknown): value is Leg {
   )
 }
 
+function isOfferedLeg(value: unknown): value is OfferedLeg {
+  return isObject(value) && typeof value.ride === 'string' && isLeg(value)
+}
+
 function isItinerary(value: unknown): value is Itinerary {
-  return isObject(value) && isListOf(value.legs, isLeg) && value.legs.length > 0 && isMoney(value.total)
+  return isObject(value) && isListOf(value.legs, isOfferedLeg) && value.legs.length > 0 && isMoney(value.total)
+}
+
+function isCheckout(value: unknown): value is Checkout {
+  return (
+    isObject(value) &&
+    Number.isSafeInteger(value.commissionBasisPoints) &&
+    isListOf(
+      value.operatorShares,
+      (share): share is Checkout['operatorShares'][number] =>
+        isObject(share) && isOperator(share.operator) && isMoney(share.amount),
+    ) &&
+    isMoney(value.platformFee) &&
+    typeof value.fingerprint === 'string' &&
+    isItinerary(value)
+  )
+}
+
+function isTicket(value: unknown): value is Ticket {
+  return (
+    isObject(value) &&
+    typeof value.reference === 'string' &&
+    isListOf(value.legs, isLeg) &&
+    value.legs.length > 0 &&
+    isMoney(value.total)
+  )
 }
 
 function isSearchResult(value: unknown): value is SearchResult {
