@@ -12,9 +12,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class CommissionRateRepository {
 
-    /** 100%. The database has the same limit, in commission_rates_rate_range. */
-    private static final int WHOLE_FARE = 10_000;
-
     private final JdbcClient jdbc;
     private final PlatformTimeZone timeZone;
 
@@ -64,8 +61,9 @@ public class CommissionRateRepository {
         if (rate.effectiveFrom() == null) {
             problems.add("A commission rate needs the date it takes effect");
         }
-        if (rate.basisPoints() < 0 || rate.basisPoints() > WHOLE_FARE) {
-            problems.add("A commission rate must be between 0 and " + WHOLE_FARE + " hundredths of a percent, but was "
+        // The database has the same limits, in commission_rates_rate_range.
+        if (rate.basisPoints() < 0 || rate.basisPoints() > CommissionRate.WHOLE_FARE) {
+            problems.add("A commission rate must be between 0 and " + CommissionRate.WHOLE_FARE + " hundredths of a percent, but was "
                     + rate.basisPoints());
         }
         ValidationException.throwIfAny(problems);

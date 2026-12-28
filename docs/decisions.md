@@ -639,3 +639,47 @@ has to record. This is how:
   Checkout will send this back, and the API looks up the times and fares again. **Why:** a price from the browser can't
   be trusted. Positions and not stops, because a loop can pass a stop twice (D13). **Cost:** if a route changes between search and
   checkout, the same positions can mean other stops, so checkout has to show the rider what it found (BKG-01).
+
+## D29 — The platform's fee is rounded half up on each leg
+
+*2026-12-28.* **Decided** by the owner, which closes Q1: the fee of each leg is rounded to a whole cent, with half a cent up,
+and the platform keeps the sum. SET-04 stays as it is. **Why:** a rider or an operator can check it by hand, and it moves at
+most half a cent per leg. **Cost:** a fee that ends in exactly half a cent always goes the platform's way: of a $1.25 leg it gets
+$0.13 and the operator $1.12. Checkout already shows this split (BKG-01), before the ledger stores it (S2c).
+
+## D30 — Checkout and payment: agree to what was shown, charge once, never lose a charge
+
+*2026-12-28.* **Proposed**, for BKG-01, BKG-02 and BKG-04, and reviewed in the same pull request:
+
+- **The payment says what the rider agreed to.** Checkout comes with a fingerprint, a hash of all that it shows, and the client sends it
+  back. If anything has changed, such as a fare or a time, nothing is charged and the rider has to look again. **Why:** the price always
+  comes from the API, so without this a rider could pay another one than they saw. **Cost:** a new version of the API can change
+  the fingerprint too, and then a rider who had checkout open has to look again.
+- **The client makes a random ID when checkout opens, and sends it with each attempt to pay.** The API books each ID once
+  for each rider, and a repeat gets the same booking, also after the trip has left. The same ID for another trip is refused. **Why:** only
+  the client knows whether a second request is a repeat or a second ticket. Payment providers work the same way, such as
+  [Stripe](https://docs.stripe.com/api/idempotent_requests). Two requests at once share one booking, because of a unique constraint
+  in PostgreSQL, and one key at the provider, which charges a key once.
+- **Paying has three steps: save the booking as pending, charge, then confirm it together with its payment in one transaction.**
+  **Why:** the provider can't take part in our transaction, so a crash between the charge and the commit is always possible. The
+  pending booking has the key of the charge, so the charge can always be found again
+  ([how others do it](https://brandur.org/idempotency-keys)). A pending booking isn't sold, so everything else must skip it.
+- **An interrupted payment is finished by the rider's next attempt, or by a job that runs each minute** and takes what is more than two
+  minutes old. It first closes the key at the provider. If the rider was charged, the booking is confirmed, even if the trip has left or
+  its fare has changed, because they paid in time for what they saw. If not, the booking is deleted, and a closed key can't
+  be charged later by a request that was still on its way. Until then the rider reads that the payment isn't confirmed yet, never that
+  nothing was charged. **Alternative:** authorize first and capture later. It has the same gap, between the capture and our commit.
+  **Known limit:** if a request hangs before it saves the booking, and the rider tries again and is refused, the first one can still
+  go through. The rider then has a booking for what they paid, but was told that they didn't. My trips (BKG-06) will show it.
+- **The mock provider keeps its charges in a table of its own**, as a real one would in its own system, and refuses to run inside a
+  transaction. **Why:** otherwise a rollback or a restart would make the mock forget a charge, and the tests would pass for the wrong
+  reason. **Before a real provider:** check how it can cancel a charge that is still on its way, because `close` relies on it.
+- **A decline leaves nothing behind**, and the rider can try again with the same checkout.
+- **The mock provider has two test cards, one approved and one declined. The app never asks for a card number.** **Why:** nobody
+  should type a real card into a demo, and with a real provider its own form asks for it, so that card numbers never reach our server.
+- **A free trip is booked without a payment**, because there is nothing to charge, and providers refuse an amount of zero.
+- **A trip can be bought until the moment it leaves the rider's first stop**, by the API's clock (D21).
+- **Only riders can book.** An account has one role (D23), so staff and admins need a second account for their own trips.
+  Decided by the owner. **Why:** it keeps work access apart from personal trips, and opening it later is easier than closing it.
+- **A booking reference has 8 random characters, without those that look alike**, such as 0 and O. **Why:** it can be read aloud, and
+  doesn't tell how many bookings there are.

@@ -28,6 +28,7 @@ import java.time.ZoneId;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -193,7 +194,7 @@ class BookingRepositoryTest extends NetworkTest {
         long trip = trip(bus, List.of(stop("A", CENTRAL), stop("B", CENTRAL)), 540, 550);
 
         Booking booking =
-                bookings.save(rider, itinerary(new RideId(trip, MONDAY, 1, 2)), bookedAt.toInstant());
+                save(itinerary(new RideId(trip, MONDAY, 1, 2)), bookedAt.toInstant());
         jdbc.sql("UPDATE commission_rates SET rate_basis_points = 1").update();
         try {
             assertThat(bookings.findById(booking.id()).orElseThrow().commissionBasisPoints())
@@ -211,7 +212,7 @@ class BookingRepositoryTest extends NetworkTest {
         jdbc.sql("TRUNCATE scheduled_trips CASCADE").update(); // Fails on the leg, after the booking itself.
 
         assertThatExceptionOfType(DataIntegrityViolationException.class)
-                .isThrownBy(() -> bookings.save(rider, itinerary, NOW))
+                .isThrownBy(() -> save(itinerary, NOW))
                 .withMessageContaining("\"booking_legs_trip_fkey\"");
         assertThat(rowsIn("bookings")).isZero();
     }
@@ -223,7 +224,8 @@ class BookingRepositoryTest extends NetworkTest {
 
     @Test
     void thereIsNoBookingWithoutLegs() {
-        assertThatIllegalArgumentException().isThrownBy(() -> new Booking(1, rider, NOW, 1000, List.of()));
+        assertThatIllegalArgumentException().isThrownBy(() -> new Booking(
+                1, "K7QF2MXT", BookingStatus.CONFIRMED, rider, UUID.randomUUID(), "", UUID.randomUUID(), NOW, 1000, List.of()));
     }
 
     /** BKG-03: the database refuses these too. Each row changes one thing in a good leg. */
@@ -261,6 +263,10 @@ class BookingRepositoryTest extends NetworkTest {
     @ParameterizedTest
     @CsvSource({
         "rider_id = 99, bookings_rider_fkey",
+        "reference = 'K7QF2MX', bookings_reference_shape",
+        "reference = 'K7QF2MXO', bookings_reference_shape",
+        "status = 'PAID', bookings_status_known",
+        "checkout_fingerprint = 'x', bookings_fingerprint_shape",
         "commission_basis_points = -1, bookings_commission_range",
         "commission_basis_points = 10001, bookings_commission_range"
     })
@@ -270,6 +276,45 @@ class BookingRepositoryTest extends NetworkTest {
         assertRejected("UPDATE bookings SET " + change, rejectedBy);
     }
 
+    /** BKG-02 and BKG-04. Each row changes one thing in a good payment. */
+    @ParameterizedTest
+    @CsvSource({
+        "booking_id = 99, payments_booking_fkey",
+        "amount_cents = 0, payments_amount_positive",
+        "currency = 'EUR', payments_currency_supported"
+    })
+    void rejectsBadPayments(String change, String rejectedBy) {
+        book(new RideId(trip(bus, List.of(stop("A"), stop("B")), 540, 550), MONDAY, 1, 2));
+
+        assertRejected("UPDATE payments SET " + change, rejectedBy);
+    }
+
+    /** BKG-04: whatever the API does, a booking is paid for once. */
+    @Test
+    void rejectsASecondPayment() {
+        book(new RideId(trip(bus, List.of(stop("A"), stop("B")), 540, 550), MONDAY, 1, 2));
+
+        assertRejected(
+                "INSERT INTO payments (booking_id, amount_cents, currency, paid_at) VALUES (1, 200, 'USD', now())",
+                "payments_booking_key");
+    }
+
+    /** BKG-04: the database also refuses a second booking for one checkout, and a reference that is taken. */
+    @Test
+    void rejectsASecondBookingForOneCheckout() {
+        long trip = trip(bus, List.of(stop("A"), stop("B")), 540, 550);
+        book(new RideId(trip, MONDAY, 1, 2));
+        book(new RideId(trip, MONDAY, 1, 2));
+
+        assertRejected(
+                "UPDATE bookings SET checkout_id = (SELECT checkout_id FROM bookings WHERE id = 1)",
+                "bookings_checkout_key");
+        assertRejected("UPDATE bookings SET reference = 'K7QF2MXT'", "bookings_reference_key");
+        assertRejected(
+                "UPDATE bookings SET charge_key = (SELECT charge_key FROM bookings WHERE id = 1)",
+                "bookings_charge_key_key");
+    }
+
     private void assertRejected(String sql, String rejectedBy) {
         assertThatExceptionOfType(DataIntegrityViolationException.class)
                 .isThrownBy(() -> jdbc.sql(sql).update())
@@ -277,7 +322,12 @@ class BookingRepositoryTest extends NetworkTest {
     }
 
     private Booking book(RideId... rides) {
-        return bookings.save(rider, itinerary(rides), NOW);
+        return save(itinerary(rides), NOW);
+    }
+
+    private Booking save(Itinerary itinerary, Instant bookedAt) {
+        Checkout checkout = Checkout.of(itinerary, commissionRates.findInForce(bookedAt));
+        return bookings.confirm(bookings.savePending(rider, UUID.randomUUID(), checkout, bookedAt), bookedAt);
     }
 
     private Itinerary itinerary(RideId... rides) {

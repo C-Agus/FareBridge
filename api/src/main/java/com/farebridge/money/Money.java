@@ -29,4 +29,9 @@ public record Money(long cents, Currency currency) {
         }
         return new Money(Math.addExact(cents, other.cents), currency);
     }
+
+    /** The exact difference, which can be negative. Throws like {@link #plus}. */
+    public Money minus(Money other) {
+        return plus(new Money(Math.negateExact(other.cents), other.currency));
+    }
 }

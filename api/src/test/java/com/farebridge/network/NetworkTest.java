@@ -9,6 +9,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.TestPropertySource;
 
 /**
  * Runs the API against a temporary PostgreSQL database, emptied before each test, with ids starting at 1
@@ -17,6 +18,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @Import(NetworkTest.TemporaryDatabase.class)
+// The tests themselves say when interrupted payments are finished.
+@TestPropertySource(properties = "farebridge.finish-payments-cron=-")
 public abstract class NetworkTest {
 
     protected static final String EASTERN = "America/New_York";
@@ -46,7 +49,8 @@ public abstract class NetworkTest {
         jdbc.sql("""
                         TRUNCATE operators, operator_modes, stops, routes, route_stops, scheduled_trips, stop_times,
                             operator_fares, users, spring_session, spring_session_attributes,
-                            sign_in_attempts, bookings, booking_legs
+                            sign_in_attempts, bookings, booking_legs, payments,
+                            mock_provider_charges
                         RESTART IDENTITY""")
                 .update();
         // The first rate comes with the database (V12), so it stays.

@@ -75,7 +75,7 @@ class ItineraryEndpointTest extends ApiTest {
         assertThat(response.body()).isEqualTo("""
                 {"window":{"from":"2027-01-04T09:00:00-05:00","until":"2027-01-04T12:00:00-05:00"},\
                 "itineraries":[{"legs":[{\
-                "ride":{"tripId":1,"startDate":"2027-01-04","boardPosition":2,"alightPosition":3},\
+                "ride":"1_2027-01-04_2_3",\
                 "operator":{"id":1,"name":"City Bus"},"mode":"BUS",\
                 "from":{"id":2,"name":"B","description":null,"timeZone":"America/New_York"},\
                 "to":{"id":4,"name":"Square","description":"North side","timeZone":"America/Chicago"},\

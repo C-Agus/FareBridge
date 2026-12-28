@@ -21,7 +21,7 @@ public record Itinerary(List<Leg> legs) {
         return legs.stream().map(Leg::fare).reduce(Money::plus).orElseThrow();
     }
 
-    OffsetDateTime departure() {
+    public OffsetDateTime departure() {
         return legs.getFirst().departure();
     }
 
