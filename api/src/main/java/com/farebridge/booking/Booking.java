@@ -3,14 +3,27 @@ package com.farebridge.booking;
 import com.farebridge.money.Money;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * A saved booking (BKG-03).
  *
+ * @param reference what the rider shows when boarding
+ * @param checkoutId the checkout that was paid for (BKG-04)
+ * @param checkoutFingerprint what the rider saw there
  * @param commissionBasisPoints the commission rate that was in force when it was booked (SET-01)
  * @param legs in travel order
  */
-public record Booking(long id, long riderId, Instant bookedAt, int commissionBasisPoints, List<BookedLeg> legs) {
+public record Booking(
+        long id,
+        String reference,
+        BookingStatus status,
+        long riderId,
+        UUID checkoutId,
+        String checkoutFingerprint,
+        Instant bookedAt,
+        int commissionBasisPoints,
+        List<BookedLeg> legs) {
 
     public Booking {
         legs = List.copyOf(legs);

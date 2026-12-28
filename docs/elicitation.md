@@ -117,7 +117,7 @@ payment per itinerary (mock payment provider); ledger, revenue split, settlement
 
 | # | Question | Related requirements |
 |---|---|---|
-| Q1 | Is "round each leg's commission half up, platform keeps the sum" acceptable to operators? | SET-04 |
+| Q1 | *Answered on 2026-12-28 (D29): yes.* Was: is "round each leg's commission half up, platform keeps the sum" acceptable to operators? | SET-04 |
 | Q2 | Who bears payment-processing fees: the platform, the operators, or the rider? | SET-02 |
 | Q3 | Should a rider get a partial refund for unused legs after the first leg departs? | BKG-08, SET-05 |
 | Q4 | *Answered in pass 5 (D17): no. An itinerary costs the sum of its operators' flat fares, one per leg, with no transfer discount.* Was: will operators want combined or transfer fares instead of a sum of flat fares? | PLN-05, NET-05 |
@@ -183,8 +183,8 @@ These track how requirements change over time. Pass 1 is the baseline.
 Pass 2 also retired constraint C3 and added goal G1. Neither is a backlog requirement, so they
 aren't counted above. The reasons are in [decisions.md](decisions.md): D9 for pass 2, D13 for pass 3,
 D14 for pass 4, D17 for pass 5, D18 for pass 6, D19 for pass 7, D21 for pass 8, D24 for pass 9. Pass 5 also
-closed open questions Q4 and Q9, and pass 8 added and closed Q10. Q6 was closed later without a new pass (D27),
-because the answer changed no requirement.
+closed open questions Q4 and Q9, and pass 8 added and closed Q10. Q1 and Q6 were closed later without a new
+pass (D27, D29), because the answers changed no requirement.
 
 Later passes should record how many requirements were added and changed. Falling velocity and low
 volatility are the signal that requirements are stable enough to design and build against.

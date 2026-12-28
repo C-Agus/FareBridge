@@ -23,7 +23,8 @@ Endpoints: `GET /api/stops`, `GET /api/itineraries`. Transfers come with PLN-04 
 Slice S2a is done (D23 to D26): accounts, sessions and roles in the API: `POST /api/accounts` and
 `POST`, `GET` and `DELETE /api/session`, the limits on guesses (`SignInLimiter`) and sessions (`Role`), the screens `/register`, `/sign-in` and `/account`,
 and HTTPS (`ALLOW_HTTP`).
-S2b is in progress (D27, D28): commission rates and bookings can be stored (SET-01, BKG-03), but no endpoint uses them yet.
+S2b is in progress (D27 to D30): the API has checkout and mock payment, `GET /api/checkout` and `POST /api/bookings`, for
+riders only (SET-01, BKG-01 to BKG-04). The screens, the ticket (BKG-05) and My trips (BKG-06) are still to come.
 Each stop has its own time zone (D21, D22). The demo town has only one, so tests cover trips across zones.
 Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5 (S2 was split in D9); MVP = S0 through S3. Build S2c right after S2b: until S2c lands, confirmed
 bookings have no ledger entries.
@@ -88,7 +89,9 @@ loads only with `farebridge.load-demo-network` on (D16).
 - A booking keeps copies of fares, times and the commission rate (BKG-03, D28). Never read today's fare, timetable or rate
   for something already sold. A client names a ride by its `RideId`, and `Itineraries` looks it up again: never accept a
   price or a time from a client.
-- A commission rate is in basis points, a whole number: 1000 is 10%.
+- A commission rate is in basis points, a whole number: 1000 is 10%. Only `CommissionRate.feeOn` calculates a fee (D29).
+- `CheckoutService.pay` charges once per checkout ID and saves the booking and its payment in one transaction (BKG-04, D30).
+  What must be saved with a booking, such as its ledger entries (NFR-04), belongs in there, before the charge. Never store or log anything about a card.
 - Endpoint tests extend `ApiTest`, which sends real HTTP requests. `signedIn(role)` gives a `TestBrowser` with a session.
 
 ## Client conventions

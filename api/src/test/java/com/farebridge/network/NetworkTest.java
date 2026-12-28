@@ -46,7 +46,7 @@ public abstract class NetworkTest {
         jdbc.sql("""
                         TRUNCATE operators, operator_modes, stops, routes, route_stops, scheduled_trips, stop_times,
                             operator_fares, users, spring_session, spring_session_attributes,
-                            sign_in_attempts, bookings, booking_legs
+                            sign_in_attempts, bookings, booking_legs, payments
                         RESTART IDENTITY""")
                 .update();
         // The first rate comes with the database (V12), so it stays.

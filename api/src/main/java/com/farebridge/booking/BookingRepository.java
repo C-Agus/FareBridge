@@ -1,8 +1,6 @@
 package com.farebridge.booking;
 
-import com.farebridge.commission.CommissionRateRepository;
 import com.farebridge.money.Money;
-import com.farebridge.planning.Itinerary;
 import com.farebridge.planning.Leg;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -16,43 +14,79 @@ import java.time.ZoneOffset;
 import java.util.Currency;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Stores bookings, each with a copy of what was sold (BKG-03). */
+/** Stores bookings, each with a copy of what was sold (BKG-03), and their payments (BKG-02). */
 @Repository
 public class BookingRepository {
 
     private final JdbcClient jdbc;
-    private final CommissionRateRepository commissionRates;
 
-    BookingRepository(JdbcClient jdbc, CommissionRateRepository commissionRates) {
+    BookingRepository(JdbcClient jdbc) {
         this.jdbc = jdbc;
-        this.commissionRates = commissionRates;
     }
 
-    /**
-     * Saves the booking and all its legs together, or nothing.
-     *
-     * @param bookedAt also decides the commission rate (SET-01)
-     */
-    @Transactional
-    public Booking save(long riderId, Itinerary itinerary, Instant bookedAt) {
-        long id = jdbc.sql("""
-                        INSERT INTO bookings (rider_id, booked_at, commission_basis_points)
-                        VALUES (:riderId, :bookedAt, :commission)
-                        RETURNING id""")
-                .param("riderId", riderId)
-                .param("bookedAt", bookedAt.atOffset(ZoneOffset.UTC))
-                .param("commission", commissionRates.findInForce(bookedAt).basisPoints())
-                .query(Long.class)
+    /** Until the end of the transaction, others that pay for the same checkout wait, so that each sees the one before. */
+    void waitForOthers(long riderId, UUID checkoutId) {
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:checkout, 0))")
+                .param("checkout", "checkout " + riderId + " " + checkoutId)
+                .query((row, n) -> true)
                 .single();
+    }
+
+    /** Saves the confirmed booking and all its legs together, or nothing. */
+    @Transactional
+    Booking save(long riderId, UUID checkoutId, Checkout checkout, Instant bookedAt) {
+        long id = insertBooking(riderId, checkoutId, checkout, bookedAt);
         int position = 1;
-        for (Leg leg : itinerary.legs()) {
+        for (Leg leg : checkout.legs()) {
             insertLeg(id, position++, leg);
         }
         return findById(id).orElseThrow();
+    }
+
+    /** @param chargeKey finds the charge at the provider */
+    void savePayment(Booking booking, String chargeKey, Instant paidAt) {
+        jdbc.sql("""
+                        INSERT INTO payments (booking_id, amount_cents, currency, charge_key, paid_at)
+                        VALUES (:bookingId, :amountCents, :currency, :chargeKey, :paidAt)""")
+                .param("bookingId", booking.id())
+                .param("amountCents", booking.total().cents())
+                .param("currency", booking.total().currency().getCurrencyCode())
+                .param("chargeKey", chargeKey)
+                .param("paidAt", paidAt.atOffset(ZoneOffset.UTC))
+                .update();
+    }
+
+    private long insertBooking(long riderId, UUID checkoutId, Checkout checkout, Instant bookedAt) {
+        // Two equal references are very unlikely. If it happens, the unique constraint refuses the booking, and the
+        // rider's next attempt gets another one without paying again.
+        return jdbc.sql("""
+                        INSERT INTO bookings (reference, status, rider_id, checkout_id, checkout_fingerprint,
+                            booked_at, commission_basis_points)
+                        VALUES (:reference, :status, :riderId, :checkoutId, :fingerprint, :bookedAt, :commission)
+                        RETURNING id""")
+                .param("reference", BookingReference.random())
+                .param("status", BookingStatus.CONFIRMED.name())
+                .param("checkoutId", checkoutId)
+                .param("fingerprint", checkout.fingerprint())
+                .param("riderId", riderId)
+                .param("bookedAt", bookedAt.atOffset(ZoneOffset.UTC))
+                .param("commission", checkout.commissionBasisPoints())
+                .query(Long.class)
+                .single();
+    }
+
+    Optional<Booking> findByCheckout(long riderId, UUID checkoutId) {
+        return jdbc.sql("SELECT id FROM bookings WHERE rider_id = :riderId AND checkout_id = :checkoutId")
+                .param("riderId", riderId)
+                .param("checkoutId", checkoutId)
+                .query(Long.class)
+                .optional()
+                .flatMap(this::findById);
     }
 
     public Optional<Booking> findById(long id) {
@@ -62,7 +96,11 @@ public class BookingRepository {
                 .param("id", id)
                 .query((row, n) -> new Booking(
                         row.getLong("id"),
+                        row.getString("reference"),
+                        BookingStatus.valueOf(row.getString("status")),
                         row.getLong("rider_id"),
+                        row.getObject("checkout_id", UUID.class),
+                        row.getString("checkout_fingerprint"),
                         row.getObject("booked_at", OffsetDateTime.class).toInstant(),
                         row.getInt("commission_basis_points"),
                         legs))

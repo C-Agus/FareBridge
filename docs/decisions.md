@@ -639,3 +639,39 @@ has to record. This is how:
   Checkout will send this back, and the API looks up the times and fares again. **Why:** a price from the browser can't
   be trusted. Positions and not stops, because a loop can pass a stop twice (D13). **Cost:** if a route changes between search and
   checkout, the same positions can mean other stops, so checkout has to show the rider what it found (BKG-01).
+
+## D29 — The platform's fee is rounded half up on each leg
+
+*2026-12-28.* **Decided** by the owner, which closes Q1: the fee of each leg is rounded to a whole cent, with half a cent up,
+and the platform keeps the sum. SET-04 stays as it is. **Why:** a rider or an operator can check it by hand, and it moves at
+most half a cent per leg. **Cost:** a fee that ends in exactly half a cent always goes the platform's way: of a $1.25 leg it gets
+$0.13 and the operator $1.12. Checkout already shows this split (BKG-01), before the ledger stores it (S2c).
+
+## D30 — Checkout and payment: agree to what was shown, charge once, save everything together
+
+*2026-12-28.* **Proposed**, for BKG-01, BKG-02 and BKG-04, and reviewed in the same pull request:
+
+- **The payment says what the rider agreed to.** Checkout comes with a fingerprint, a hash of all that it shows, and the client sends it
+  back. If anything has changed, such as a fare or a time, nothing is charged and the rider has to look again. **Why:** the price always
+  comes from the API, so without this a rider could pay another one than they saw. **Cost:** a new version of the API can change
+  the fingerprint too, and then a rider who had checkout open has to look again.
+- **The client makes a random ID when checkout opens, and sends it with each attempt to pay.** The API books each ID once
+  for each rider, and a repeat gets the same booking, also after the trip has left. The same ID for another trip is refused. **Why:** only
+  the client knows whether a second request is a repeat or a second ticket. Payment providers work the same way, such as
+  [Stripe](https://docs.stripe.com/api/idempotent_requests). Two requests at once wait for each other, and a unique constraint
+  in PostgreSQL is the last line of defence.
+- **The charge is the last step of the transaction** that saves the booking and its payment. The provider gets the same key each
+  time, so it charges once too. **Why:** whatever goes wrong before the charge then costs the rider nothing. **Known limit:** if the
+  commit itself fails right after the charge, or the provider doesn't answer, the rider may have paid without a booking. The log
+  then says so, with the key of the charge and the amount. Sending the same checkout again takes no more money and books the trip, but
+  only if it hasn't left or changed. This has to be solved before real money, by saving each attempt before the charge. The
+  charge also keeps a database connection busy, which matters once a provider is slower than the mock.
+- **A decline writes nothing**, and the rider can try again with the same checkout.
+- **The mock provider has two test cards, one approved and one declined. The app never asks for a card number.** **Why:** nobody
+  should type a real card into a demo, and with a real provider its own form asks for it, so that card numbers never reach our server.
+- **A free trip is booked without a payment**, because there is nothing to charge, and providers refuse an amount of zero.
+- **A trip can be bought until the moment it leaves the rider's first stop**, by the API's clock (D21).
+- **Only riders can book.** An account has one role (D23), so staff need a second account for their own trips. **Why:** the
+  backlog gives checkout to riders, and opening it later is easier than closing it.
+- **A booking reference has 8 random characters, without those that look alike**, such as 0 and O. **Why:** it can be read aloud, and
+  doesn't tell how many bookings there are.
