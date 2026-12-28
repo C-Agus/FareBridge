@@ -9,7 +9,8 @@ Slice S0 is done: the three tiers run together locally, the API applies its data
 CI checks every pull request. Slice S1 is done: riders can [search for direct trips](#try-a-trip-search) in a
 [demo town](#demo-town), with times, operator and fare. Each stop
 has its own time zone, so a trip can cross from one into another. Slice S2a is done: riders can
-[create an account and sign in](#try-an-account). Built with an AI coding agent (Claude) under human review: every change is an issue, a branch and
+[create an account and sign in](#try-an-account). In slice S2b, they can also
+[book a trip with a test payment](#try-booking-a-trip). Built with an AI coding agent (Claude) under human review: every change is an issue, a branch and
 a pull request that the owner reviews and merges (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 **Origin:** FareBridge began as a CEN4020 Software Engineering project at Florida State University
@@ -119,6 +120,22 @@ With the stack running, open <http://localhost:3000>:
 <img src="docs/screenshots/desktop-register.png" alt="The form to create an account, with a name, email and password" width="720">
 
 After 10 wrong passwords in 15 minutes, an address has to wait. A rider's session ends after 7 days without use, or after 30 days.
+
+### Try booking a trip
+
+With the demo town loaded:
+
+1. Search for a trip that hasn't left yet, as above, and choose **Book**. If you aren't signed in, you sign in or create an account
+   first, and are then back at the same trip.
+2. **Review and pay** shows the trip and who gets the money: of $2.00, the bus company gets $1.80 and FareBridge $0.20.
+3. Pick **Test card that is declined** and press **Pay $2.00**. You see why nothing was booked, and can try again.
+4. Pick **Test card that works** and pay. You get a ticket with a booking reference.
+
+<img src="docs/screenshots/desktop-checkout.png" alt="Checkout: the trip, how the fare is shared, and two test cards to pay with" width="720">
+
+<img src="docs/screenshots/phone-ticket.png" alt="A ticket on a phone, with the booking reference, the trip and the total paid" width="300">
+
+No real money moves, and the app never asks for a card number.
 
 ### Tests
 

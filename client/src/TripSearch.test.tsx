@@ -1,8 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TripSearch } from './TripSearch'
 import type { Itinerary } from './api'
-import { HOME, PENSACOLA, answer, suggest, trip } from './testApi'
+import { CHECKOUT, CHECKOUT_ADDRESS, HOME, PENSACOLA, answer, suggest, trip } from './testApi'
 
 type Reply = () => Response | Promise<Response>
 
@@ -38,6 +39,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })
+
+const open = () => render(<TripSearch />, { wrapper: MemoryRouter }) // For the links to checkout.
 
 const field = (label: string) =>
   screen.getByLabelText<HTMLInputElement>(
@@ -97,7 +100,7 @@ function leaveAt(date: string, time: string) {
 
 describe('PLN-01: enter a trip search', () => {
   it('criterion 1: refuses the same stop twice, and says why', async () => {
-    render(<TripSearch />)
+    open()
     await pick('From', 'Home')
     await pick('To', 'Home')
     submit()
@@ -110,7 +113,7 @@ describe('PLN-01: enter a trip search', () => {
   })
 
   it('criterion 2: marks empty stops as required, and moves to the first', () => {
-    render(<TripSearch />)
+    open()
     expect(field('From').required && field('To').required).toBe(true)
     submit()
     expect(errorOf('From')).toMatch(/^Required/)
@@ -120,7 +123,7 @@ describe('PLN-01: enter a trip search', () => {
   })
 
   it('NFR-07: a screen reader hears what to type in an empty field', () => {
-    render(<TripSearch />)
+    open()
     const hint = () => {
       const ids = field('From').getAttribute('aria-describedby')?.split(' ') ?? []
       return ids.map((id) => document.getElementById(id)?.textContent)
@@ -131,7 +134,7 @@ describe('PLN-01: enter a trip search', () => {
   })
 
   it('typed text alone is not a stop, also if it is the exact name', async () => {
-    render(<TripSearch />)
+    open()
     await pick('From', 'Home')
     type('To', 'Campus')
     await screen.findByRole('option', { name: /^Campus/ })
@@ -141,7 +144,7 @@ describe('PLN-01: enter a trip search', () => {
   })
 
   it('changing the text of a picked stop unpicks it', async () => {
-    render(<TripSearch />)
+    open()
     await pickHomeToCampus()
     type('To', 'Campu')
     submit()
@@ -149,7 +152,7 @@ describe('PLN-01: enter a trip search', () => {
   })
 
   it('criterion 3: "leave now" is the default and sends both stop IDs with the time at the origin', async () => {
-    render(<TripSearch />)
+    open()
     expect(field('Leave now').checked).toBe(true)
     await pickHomeToCampus()
     submit()
@@ -158,7 +161,7 @@ describe('PLN-01: enter a trip search', () => {
   })
 
   it('criterion 3: "leave now" is the moment of the search, not when the page was opened', async () => {
-    render(<TripSearch />)
+    open()
     await pickHomeToCampus()
     vi.setSystemTime(new Date('2027-01-04T14:20:00Z'))
     submit()
@@ -167,7 +170,7 @@ describe('PLN-01: enter a trip search', () => {
   })
 
   it('criterion 3: "leave at" sends the chosen date and time, and starts at today', async () => {
-    render(<TripSearch />)
+    open()
     await pickHomeToCampus()
     fireEvent.click(screen.getByLabelText('Leave at'))
     expect([field('Date').value, field('Date').min]).toEqual(['2027-01-04', '2027-01-04'])
@@ -184,7 +187,7 @@ describe('PLN-01: enter a trip search', () => {
     ['no time', '2027-01-04', '', 'Time', 'Required'],
     ['a year with five digits', '20270-01-04', '10:00', 'Date', 'Required'],
   ])('criterion 4: refuses %s', async (_case, date, time, label, message) => {
-    render(<TripSearch />)
+    open()
     await pickHomeToCampus()
     leaveAt(date, time)
     submit()
@@ -194,7 +197,7 @@ describe('PLN-01: enter a trip search', () => {
   })
 
   it('criterion 4: accepts the current minute', async () => {
-    render(<TripSearch />)
+    open()
     await pickHomeToCampus()
     leaveAt('2027-01-04', '09:00')
     submit()
@@ -210,7 +213,7 @@ describe('PLN-01: enter a trip search', () => {
       ['Pensacola', 'Home', { from: '9', to: '1', date: '2027-01-04', time: '23:30', offset: '-06:00' }],
     ])('"leave now" from %s to %s', async (from, to, query) => {
       vi.setSystemTime(LATE)
-      render(<TripSearch />)
+      open()
       await pick('From', from)
       await pick('To', to)
       submit()
@@ -220,7 +223,7 @@ describe('PLN-01: enter a trip search', () => {
 
     it('the same date and time can have passed at one stop and not at another', async () => {
       vi.setSystemTime(LATE)
-      render(<TripSearch />)
+      open()
       await pick('From', 'Home')
       await pick('To', 'Campus')
       leaveAt('2027-01-04', '23:45')
@@ -244,7 +247,7 @@ describe('PLN-01: enter a trip search', () => {
 
     it('without an origin there is no "today", and the date fills in when there is one', async () => {
       vi.setSystemTime(LATE)
-      render(<TripSearch />)
+      open()
       fireEvent.click(screen.getByLabelText('Leave at'))
       expect([field('Date').value, field('Date').min]).toEqual(['', ''])
       await pick('From', 'Pensacola')
@@ -260,13 +263,13 @@ describe('PLN-01: enter a trip search', () => {
   })
 
   it('NFR-07: the live regions for errors are there before the first one, or it would not be announced', () => {
-    render(<TripSearch />)
+    open()
     const regions = [...document.querySelectorAll('fieldset [aria-live=polite]')]
     expect(regions.map((region) => region.textContent)).toEqual(['', ''])
   })
 
   it('NFR-07: an error is announced again after each attempt and each return to its field', async () => {
-    render(<TripSearch />)
+    open()
     await pickHomeToCampus()
     leaveAt('', '')
     const announced = (name: 'date' | 'time') => document.querySelector(`#leave-${name}-error p`)
@@ -290,7 +293,7 @@ describe('PLN-01: enter a trip search', () => {
   })
 
   it('criterion 5: shows the description of a stop when offered, picked and searched', async () => {
-    render(<TripSearch />)
+    open()
     type('From', 'Home')
     expect(await spokenOptions()).toEqual(['Home, Maple Street, residential side'])
     expect(screen.getByText('Maple Street, residential side')).toBeTruthy()
@@ -305,13 +308,26 @@ describe('PLN-01: enter a trip search', () => {
     expect(results.getByText('College Avenue, main gate')).toBeTruthy()
   })
 
+  it('BKG-01: each trip links to its own checkout, and says which one it is', async () => {
+    itineraries.mockImplementation(found(CHECKOUT, trip('2027-01-04T09:05:00-05:00', '2027-01-04T09:32:00-05:00')))
+    open()
+    await pickHomeToCampus()
+    submit()
+    await heading('2 direct trips found')
+    const links = screen.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])
+    expect(links).toEqual([
+      ['Book the trip that leaves at 11:50 PM Eastern Standard Time', CHECKOUT_ADDRESS],
+      ['Book the trip that leaves at 9:05 AM Eastern Standard Time', '/checkout?ride=12_2027-01-04_1_3'],
+    ])
+  })
+
   it('changing the form stops a running search, so its results can’t take the focus from the rider', async () => {
     let signal: AbortSignal | undefined
     itineraries.mockImplementationOnce((_query, s) => {
       signal = s
       return new Promise(() => {})
     })
-    render(<TripSearch />)
+    open()
     await pickHomeToCampus()
     submit()
     await waitFor(() => expect(itineraries).toHaveBeenCalled())
@@ -325,7 +341,7 @@ describe('PLN-01: enter a trip search', () => {
   it('a newer search replaces one that is still running', async () => {
     let answerFirst: (response: Response) => void = () => {}
     itineraries.mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
-    render(<TripSearch />)
+    open()
     await pickHomeToCampus()
     submit()
     await waitFor(() => expect(itineraries).toHaveBeenCalledTimes(1))
@@ -340,13 +356,13 @@ describe('PLN-01: enter a trip search', () => {
 
 describe('PLN-02: find stops by name', () => {
   it('criterion 1: shows all ten suggestions', async () => {
-    render(<TripSearch />)
+    open()
     type('From', 'oak')
     expect(await screen.findAllByRole('option')).toHaveLength(10)
   })
 
   it('the arrow keys reach every suggestion, and tell a screen reader which one is active', async () => {
-    render(<TripSearch />)
+    open()
     type('From', 'main')
     await screen.findAllByRole('option')
     const active = () => {
@@ -370,7 +386,7 @@ describe('PLN-02: find stops by name', () => {
   })
 
   it('keeps the highlighted stop when newer suggestions arrive', async () => {
-    render(<TripSearch />)
+    open()
     type('From', 'ma')
     await screen.findAllByRole('option')
     type('From', 'mai')
@@ -381,7 +397,7 @@ describe('PLN-02: find stops by name', () => {
   })
 
   it('criterion 1: suggests from two characters on', async () => {
-    render(<TripSearch />)
+    open()
     type('From', ' m ')
     await new Promise((resolve) => setTimeout(resolve, 250))
     expect(stops).not.toHaveBeenCalled()
@@ -391,20 +407,20 @@ describe('PLN-02: find stops by name', () => {
   })
 
   it('criterion 2: says when no stop matches', async () => {
-    render(<TripSearch />)
+    open()
     type('From', 'zzz')
     expect(await screen.findByText('No matching stops')).toBeTruthy()
     expect(field('From').getAttribute('aria-expanded')).toBe('false')
   })
 
   it('criterion 3: tells apart stops with the same name', async () => {
-    render(<TripSearch />)
+    open()
     type('From', 'main')
     expect(await spokenOptions()).toEqual(['Main St, Northbound side', 'Main St'])
   })
 
   it('never offers a stop that doesn’t match the text, also while the next suggestions are on their way', async () => {
-    render(<TripSearch />)
+    open()
     type('From', 'cl')
     await screen.findByRole('option', { name: /^Clinic/ })
     type('From', 'home')
@@ -415,7 +431,7 @@ describe('PLN-02: find stops by name', () => {
 
   it('says when suggestions fail, keeps the text, and asks again when the field is used again', async () => {
     stops.mockImplementationOnce(PROXY_PAGE)
-    render(<TripSearch />)
+    open()
     type('From', 'home')
     expect(await screen.findByText(/suggestions aren’t available/)).toBeTruthy()
     expect(field('From').value).toBe('home')
@@ -426,7 +442,7 @@ describe('PLN-02: find stops by name', () => {
 
 describe('PLN-03: show direct trips', () => {
   it('criterion 1: lists the times, operator, mode and fare', async () => {
-    render(<TripSearch />)
+    open()
     await pickHomeToCampus()
     submit()
     await heading('1 direct trip found')
@@ -439,7 +455,7 @@ describe('PLN-03: show direct trips', () => {
   })
 
   it('NFR-07: a screen reader hears the search and each trip as sentences, once', async () => {
-    render(<TripSearch />)
+    open()
     await pickHomeToCampus()
     submit()
     await heading('1 direct trip found')
@@ -449,13 +465,14 @@ describe('PLN-03: show direct trips', () => {
         'Leaving Monday, January 4, 2027, between 9:00 AM and 12:00 PM.',
     )
     expect(spokenTrips()).toEqual([
-      'Leaves Home at 9:05 AM, arrives at Campus at 9:32 AM. Bus by Willowbend Bus, 27 min. Fare $2.00.',
+      'Leaves Home at 9:05 AM, arrives at Campus at 9:32 AM. Bus by Willowbend Bus, 27 min. Fare $2.00.' +
+        'Book the trip that leaves at 9:05 AM',
     ])
   })
 
   describe('criterion 5: each time is local to its own stop, and the zones are named if they differ', () => {
     async function searchTo(name: string) {
-      render(<TripSearch />)
+      open()
       await pick('From', 'Home')
       await pick('To', name)
       submit()
@@ -472,7 +489,8 @@ describe('PLN-03: show direct trips', () => {
       expect(screen.getByText('between 9:00 AM EST and 12:00 PM EST')).toBeTruthy()
       expect(spokenTrips()).toEqual([
         'Leaves Home at 9:00 AM Eastern Standard Time, arrives at Pensacola at 11:00 AM Central Standard Time. ' +
-          'Bus by Willowbend Bus, 3 hr. Fare $2.00.',
+          'Bus by Willowbend Bus, 3 hr. Fare $2.00.' +
+          'Book the trip that leaves at 9:00 AM Eastern Standard Time',
       ])
       expect(document.querySelector('.results p')?.textContent).toContain(
         'between 9:00 AM Eastern Standard Time and 12:00 PM Eastern Standard Time.',
@@ -513,7 +531,7 @@ describe('PLN-03: show direct trips', () => {
         trip('2027-01-04T09:05:00-05:00', '2027-01-04T10:02:00-05:00', 200),
       ),
     )
-    render(<TripSearch />)
+    open()
     await pickHomeToCampus()
     submit()
     await heading('2 direct trips found')
@@ -527,7 +545,7 @@ describe('PLN-03: show direct trips', () => {
         trip('2027-01-05T00:20:00-05:00', '2027-01-05T00:40:00-05:00'),
       ),
     )
-    render(<TripSearch />)
+    open()
     await pickHomeToCampus()
     leaveAt('2027-01-04', '23:00')
     submit()
@@ -543,7 +561,7 @@ describe('PLN-03: show direct trips', () => {
   it('PLN-05: shows the total of the itinerary, as the API calculated it', async () => {
     const itinerary = trip('2027-01-04T09:05:00-05:00', '2027-01-04T09:32:00-05:00', 200)
     itineraries.mockImplementation(found({ ...itinerary, total: { cents: 350, currency: 'USD' } }))
-    render(<TripSearch />)
+    open()
     await pickHomeToCampus()
     submit()
     expect(await screen.findByText('$3.50')).toBeTruthy()
@@ -553,7 +571,7 @@ describe('PLN-03: show direct trips', () => {
 describe('PLN-06, criterion 1: explain empty results', () => {
   it('says that no direct trips were found, and searches three hours later on request', async () => {
     itineraries.mockImplementationOnce(found())
-    render(<TripSearch />)
+    open()
     await pickHomeToCampus()
     leaveAt('2027-01-04', '22:30')
     submit()
@@ -574,7 +592,7 @@ describe('PLN-06, criterion 1: explain empty results', () => {
   ])('when the clocks go %s, searches on from the exact end of the window', async (_case, from, until, label, time, offset) => {
     vi.setSystemTime(new Date(from))
     itineraries.mockImplementation(() => Response.json({ window: { from, until }, itineraries: [] }))
-    render(<TripSearch />)
+    open()
     await pickHomeToCampus()
     submit()
     await heading('No direct trips found')
@@ -585,7 +603,7 @@ describe('PLN-06, criterion 1: explain empty results', () => {
 
   it('searches later between the stops that were searched, also if the form was changed since', async () => {
     itineraries.mockImplementation(found())
-    render(<TripSearch />)
+    open()
     await pickHomeToCampus()
     submit()
     await heading('No direct trips found')
@@ -599,7 +617,7 @@ describe('PLN-06, criterion 1: explain empty results', () => {
 
 it('PLN-01, criterion 4: refuses a later search that is in the past by now, and moves to the error', async () => {
   itineraries.mockImplementation(found())
-  render(<TripSearch />)
+  open()
   await pickHomeToCampus()
   submit()
   await heading('No direct trips found')
@@ -621,7 +639,7 @@ describe('NFR-09: a failed search shows a plain message and keeps what the rider
     itineraries.mockImplementation(
       (_query, signal) => new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
     )
-    render(<TripSearch />)
+    open()
     await pickHomeToCampus()
     submit()
     await waitFor(() => expect(itineraries).toHaveBeenCalled())
@@ -652,7 +670,7 @@ describe('NFR-09: a failed search shows a plain message and keeps what the rider
     ['the answer isn’t a list of trips', () => Response.json(badShape), /isn’t working right now/],
   ])('when %s', async (_case, reply, message) => {
     itineraries.mockImplementation(reply)
-    render(<TripSearch />)
+    open()
     await pickHomeToCampus()
     leaveAt('2027-01-05', '08:15')
     submit()
@@ -668,7 +686,7 @@ describe('NFR-09: a failed search shows a plain message and keeps what the rider
 
   it.each(['Mars/Olympus', undefined])('when a stop’s time zone is %s, instead of guessing the time', async (timeZone) => {
     stops.mockImplementation(() => Response.json({ stops: [{ ...HOME, timeZone }] }))
-    render(<TripSearch />)
+    open()
     type('From', 'Home')
     expect(await screen.findByText(/suggestions aren’t available/)).toBeTruthy()
     expect(screen.queryByRole('option')).toBeNull()
@@ -676,7 +694,7 @@ describe('NFR-09: a failed search shows a plain message and keeps what the rider
 
   it('when the answer has times without an offset, as an older API sent them', async () => {
     itineraries.mockImplementation(found(trip('2027-01-04T09:05:00', '2027-01-04T09:32:00')))
-    render(<TripSearch />)
+    open()
     await pickHomeToCampus()
     submit()
     await heading('The search didn’t work')

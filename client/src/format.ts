@@ -8,6 +8,13 @@ export function formatMoney({ cents, currency }: Money): string {
   return currency === 'USD' ? `${sign}$${amount}` : `${sign}${amount} ${currency}`
 }
 
+/** Hundredths of a percent: 1000 is "10%" and 725 is "7.25%". Never divided, like money. */
+export function formatBasisPoints(basisPoints: number): string {
+  const digits = String(basisPoints).padStart(3, '0')
+  const fraction = digits.slice(-2).replace(/0+$/, '')
+  return `${digits.slice(0, -2)}${fraction && `.${fraction}`}%`
+}
+
 /** "Home, Maple Street, residential side" */
 export function stopInWords({ name, description }: Stop): string {
   return description ? `${name}, ${description}` : name

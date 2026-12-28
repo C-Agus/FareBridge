@@ -23,8 +23,9 @@ Endpoints: `GET /api/stops`, `GET /api/itineraries`. Transfers come with PLN-04 
 Slice S2a is done (D23 to D26): accounts, sessions and roles in the API: `POST /api/accounts` and
 `POST`, `GET` and `DELETE /api/session`, the limits on guesses (`SignInLimiter`) and sessions (`Role`), the screens `/register`, `/sign-in` and `/account`,
 and HTTPS (`ALLOW_HTTP`).
-S2b is in progress (D27 to D30): the API has checkout and mock payment, `GET /api/checkout` and `POST /api/bookings`, for
-riders only (SET-01, BKG-01 to BKG-04). The screens, the ticket (BKG-05) and My trips (BKG-06) are still to come.
+S2b is in progress (D27 to D31): the API has checkout and mock payment, `GET /api/checkout` and `POST /api/bookings`, for
+riders only (SET-01, BKG-01 to BKG-04), the ticket, `GET /api/bookings/{reference}` (BKG-05), and the screens `/checkout` and `/tickets/:reference` (D31).
+My trips (BKG-06) is still to come.
 Each stop has its own time zone (D21, D22). The demo town has only one, so tests cover trips across zones.
 Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5 (S2 was split in D9); MVP = S0 through S3. Build S2c right after S2b: until S2c lands, confirmed
 bookings have no ledger entries.
@@ -106,8 +107,11 @@ loads only with `farebridge.load-demo-network` on (D16).
 - Pages are routes in `App.tsx` (React Router). Each one sets its title with `usePageTitle` and has one `<h2 tabIndex={-1}>`, which
   gets the focus after a change of page (`useFocusOnNewPage`). Anything else that removes what has the focus calls
   `releaseFocus` first, or Orca says nothing (D25).
-- `useSession` knows who is signed in, but a session can end at any time. A page that needs an account calls `refresh`, and
-  if nobody is signed in, sends the user to `/sign-in` with a `SignInRequest`, as `AccountPage` does (NFR-11).
+- `useSession` knows who is signed in, but a session can end at any time. A page that needs an account is an
+  `AccountData`, which asks the API again, and sends a guest to `/sign-in` with a `SignInRequest` and back (NFR-11).
+- Draw rides with `rides.tsx`, which also has the sentence for screen readers and names the time zones if they differ.
+- Get a checkout ID from `checkoutIdFor`, which keeps it for a retry after a reload (BKG-04). After a payment without a clear
+  answer, never say that nothing was charged (D30, D31).
 - Show a request that failed with `Failure`, which takes the focus.
 - Plain CSS in `styles.css`, with the colours as variables.
 - For screen readers: say "(required)" in the label, announce changes with `aria-live="polite"` and not `role="status"`

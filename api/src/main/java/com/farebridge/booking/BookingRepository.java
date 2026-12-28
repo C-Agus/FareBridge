@@ -1,7 +1,11 @@
 package com.farebridge.booking;
 
+import com.farebridge.booking.Ticket.TicketLeg;
 import com.farebridge.money.Money;
+import com.farebridge.network.StopSummary;
+import com.farebridge.network.TransportMode;
 import com.farebridge.planning.Leg;
+import com.farebridge.planning.OperatorSummary;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
@@ -142,6 +146,49 @@ public class BookingRepository {
                         row.getInt("commission_basis_points"),
                         legs))
                 .optional();
+    }
+
+    /** Only the rider's own, and only if it was sold: a pending booking is no ticket. */
+    Optional<Ticket> findTicket(long riderId, String reference) {
+        List<TicketLeg> legs = jdbc.sql("""
+                        SELECT leg.*, operator.name AS operator_name, route.mode,
+                            origin.name AS from_name, origin.description AS from_description,
+                            destination.name AS to_name, destination.description AS to_description
+                        FROM bookings booking
+                        JOIN booking_legs leg ON leg.booking_id = booking.id
+                        JOIN operators operator ON operator.id = leg.operator_id
+                        JOIN scheduled_trips trip ON trip.id = leg.trip_id
+                        JOIN routes route ON route.id = trip.route_id
+                        JOIN stops origin ON origin.id = leg.from_stop_id
+                        JOIN stops destination ON destination.id = leg.to_stop_id
+                        WHERE booking.reference = :reference AND booking.rider_id = :riderId
+                            AND booking.status = 'CONFIRMED'
+                        ORDER BY leg.position""")
+                .param("reference", reference)
+                .param("riderId", riderId)
+                .query(BookingRepository::toTicketLeg)
+                .list();
+        return legs.isEmpty() ? Optional.empty() : Optional.of(new Ticket(reference, legs));
+    }
+
+    private static TicketLeg toTicketLeg(ResultSet row, int rowNumber) throws SQLException {
+        BookedLeg leg = toLeg(row, rowNumber);
+        return new TicketLeg(
+                new OperatorSummary(leg.operatorId(), row.getString("operator_name")),
+                TransportMode.valueOf(row.getString("mode")),
+                new StopSummary(
+                        leg.fromStopId(),
+                        row.getString("from_name"),
+                        row.getString("from_description"),
+                        leg.departure().timeZone()),
+                new StopSummary(
+                        leg.toStopId(),
+                        row.getString("to_name"),
+                        row.getString("to_description"),
+                        leg.arrival().timeZone()),
+                leg.departure().time(),
+                leg.arrival().time(),
+                leg.fare());
     }
 
     private void insertLeg(long bookingId, int position, Leg leg) {

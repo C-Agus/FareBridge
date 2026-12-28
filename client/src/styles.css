@@ -410,6 +410,89 @@ button {
   font-weight: 700;
 }
 
+.account h3 {
+  margin: 1.75rem 0 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+
+.after {
+  margin-top: 1.25rem;
+}
+
+/* Checkout and tickets */
+
+.amounts > div {
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.amounts dt {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.amounts dd {
+  flex-shrink: 0;
+}
+
+.amounts .total {
+  align-items: baseline;
+}
+
+.amounts .total dt {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.amounts .total dd {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.travel-date {
+  grid-column: 1 / -1;
+  font-weight: 700;
+}
+
+.payment {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  margin-top: 1.75rem;
+  background: var(--sign);
+}
+
+/* Large enough for a driver to read at arm's length. */
+.reference {
+  padding: 1rem;
+  margin-bottom: 1.25rem;
+  background: var(--sign);
+}
+
+.reference-code {
+  font-size: 2.5rem;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
+}
+
+/* A link that looks like a button, because it opens a page. */
+.book {
+  display: inline-block;
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  margin: 0;
+  font-weight: 800;
+  text-decoration: none;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+}
+
 /* The results */
 
 .results {
@@ -515,6 +598,21 @@ button {
   width: 6px;
   content: '';
   background: var(--line);
+}
+
+/* Also beside the description of the first stop. */
+.call:first-child .call-stop::after {
+  position: absolute;
+  top: 0.75rem;
+  bottom: 0;
+  left: -3px;
+  width: 6px;
+  content: '';
+  background: var(--line);
+}
+
+.call-stop .time-note {
+  font-weight: 400;
 }
 
 .call-stop::before {
