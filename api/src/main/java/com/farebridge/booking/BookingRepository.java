@@ -29,55 +29,91 @@ public class BookingRepository {
         this.jdbc = jdbc;
     }
 
-    /** Until the end of the transaction, others that pay for the same checkout wait, so that each sees the one before. */
-    void waitForOthers(long riderId, UUID checkoutId) {
-        jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:checkout, 0))")
-                .param("checkout", "checkout " + riderId + " " + checkoutId)
-                .query((row, n) -> true)
-                .single();
-    }
-
-    /** Saves the confirmed booking and all its legs together, or nothing. */
+    /**
+     * Saves the booking and all its legs together, or nothing. If the rider's checkout already has a booking, returns
+     * that one instead, whatever its status. It waits if another request is just saving it.
+     */
     @Transactional
-    Booking save(long riderId, UUID checkoutId, Checkout checkout, Instant bookedAt) {
-        long id = insertBooking(riderId, checkoutId, checkout, bookedAt);
-        int position = 1;
-        for (Leg leg : checkout.legs()) {
-            insertLeg(id, position++, leg);
+    Booking savePending(long riderId, UUID checkoutId, Checkout checkout, Instant bookedAt) {
+        // The other booking can be discarded between the insert and the search, and then there is room again.
+        for (int attempt = 1; attempt <= 5; attempt++) {
+            Optional<Long> id = insertBooking(riderId, checkoutId, checkout, bookedAt);
+            if (id.isPresent()) {
+                int position = 1;
+                for (Leg leg : checkout.legs()) {
+                    insertLeg(id.get(), position++, leg);
+                }
+            }
+            Optional<Booking> booking = findByCheckout(riderId, checkoutId);
+            if (booking.isPresent()) {
+                return booking.get();
+            }
         }
-        return findById(id).orElseThrow();
+        throw new IllegalStateException("Other requests for checkout " + checkoutId + " keep getting in the way");
     }
 
-    /** @param chargeKey finds the charge at the provider */
-    void savePayment(Booking booking, String chargeKey, Instant paidAt) {
-        jdbc.sql("""
-                        INSERT INTO payments (booking_id, amount_cents, currency, charge_key, paid_at)
-                        VALUES (:bookingId, :amountCents, :currency, :chargeKey, :paidAt)""")
-                .param("bookingId", booking.id())
-                .param("amountCents", booking.total().cents())
-                .param("currency", booking.total().currency().getCurrencyCode())
-                .param("chargeKey", chargeKey)
-                .param("paidAt", paidAt.atOffset(ZoneOffset.UTC))
+    /** Confirms a booking that was charged, and records its payment (BKG-02). Does nothing if that has already happened. */
+    @Transactional
+    Booking confirm(Booking booking, Instant paidAt) {
+        int confirmed = jdbc.sql("UPDATE bookings SET status = 'CONFIRMED' WHERE id = :id AND status = 'PENDING'")
+                .param("id", booking.id())
                 .update();
+        if (confirmed == 1 && booking.total().cents() > 0) {
+            jdbc.sql("""
+                            INSERT INTO payments (booking_id, amount_cents, currency, paid_at)
+                            VALUES (:bookingId, :amountCents, :currency, :paidAt)""")
+                    .param("bookingId", booking.id())
+                    .param("amountCents", booking.total().cents())
+                    .param("currency", booking.total().currency().getCurrencyCode())
+                    .param("paidAt", paidAt.atOffset(ZoneOffset.UTC))
+                    .update();
+        }
+        return findById(booking.id())
+                .orElseThrow(() -> new IllegalStateException("Booking " + booking.id() + " was discarded, not paid for"));
     }
 
-    private long insertBooking(long riderId, UUID checkoutId, Checkout checkout, Instant bookedAt) {
-        // Two equal references are very unlikely. If it happens, the unique constraint refuses the booking, and the
-        // rider's next attempt gets another one without paying again.
+    /** Deletes a booking that was never charged. A confirmed one stays. */
+    @Transactional
+    void discard(Booking booking) {
+        boolean pending = jdbc.sql("SELECT id FROM bookings WHERE id = :id AND status = 'PENDING' FOR UPDATE")
+                .param("id", booking.id())
+                .query(Long.class)
+                .optional()
+                .isPresent();
+        if (pending) {
+            jdbc.sql("DELETE FROM booking_legs WHERE booking_id = :id").param("id", booking.id()).update();
+            jdbc.sql("DELETE FROM bookings WHERE id = :id").param("id", booking.id()).update();
+        }
+    }
+
+    List<Booking> findPending(Instant before) {
+        return jdbc.sql("SELECT id FROM bookings WHERE status = 'PENDING' AND booked_at < :before ORDER BY booked_at")
+                .param("before", before.atOffset(ZoneOffset.UTC))
+                .query(Long.class)
+                .list()
+                .stream()
+                .map(this::findById)
+                .flatMap(Optional::stream)
+                .toList();
+    }
+
+    /** Empty if the checkout already has a booking. */
+    private Optional<Long> insertBooking(long riderId, UUID checkoutId, Checkout checkout, Instant bookedAt) {
+        // Two equal references are very unlikely. If it happens, this fails before the rider is charged.
         return jdbc.sql("""
                         INSERT INTO bookings (reference, status, rider_id, checkout_id, checkout_fingerprint,
                             booked_at, commission_basis_points)
-                        VALUES (:reference, :status, :riderId, :checkoutId, :fingerprint, :bookedAt, :commission)
+                        VALUES (:reference, 'PENDING', :riderId, :checkoutId, :fingerprint, :bookedAt, :commission)
+                        ON CONFLICT ON CONSTRAINT bookings_checkout_key DO NOTHING
                         RETURNING id""")
                 .param("reference", BookingReference.random())
-                .param("status", BookingStatus.CONFIRMED.name())
                 .param("checkoutId", checkoutId)
                 .param("fingerprint", checkout.fingerprint())
                 .param("riderId", riderId)
                 .param("bookedAt", bookedAt.atOffset(ZoneOffset.UTC))
                 .param("commission", checkout.commissionBasisPoints())
                 .query(Long.class)
-                .single();
+                .optional();
     }
 
     Optional<Booking> findByCheckout(long riderId, UUID checkoutId) {
@@ -101,6 +137,7 @@ public class BookingRepository {
                         row.getLong("rider_id"),
                         row.getObject("checkout_id", UUID.class),
                         row.getString("checkout_fingerprint"),
+                        row.getObject("charge_key", UUID.class),
                         row.getObject("booked_at", OffsetDateTime.class).toInstant(),
                         row.getInt("commission_basis_points"),
                         legs))

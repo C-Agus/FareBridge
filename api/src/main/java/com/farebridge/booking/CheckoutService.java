@@ -1,7 +1,7 @@
 package com.farebridge.booking;
 
 import com.farebridge.commission.CommissionRateRepository;
-import com.farebridge.money.Money;
+import com.farebridge.payment.ChargeResult;
 import com.farebridge.payment.PaymentMethod;
 import com.farebridge.payment.PaymentProvider;
 import com.farebridge.planning.Itineraries;
@@ -17,9 +17,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Shows what a trip costs (BKG-01), and sells it once (BKG-02, BKG-04). */
 @Service
@@ -67,30 +64,53 @@ class CheckoutService {
     }
 
     /**
-     * Confirms the booking and charges the rider. Everything is saved together, or nothing is.
-     *
-     * <p>The charge comes last, so that nothing which can go wrong before it costs the rider money. Only the commit
-     * itself can still fail afterwards. See {@link UnsavedCharge} and D30.
+     * Charges the rider and confirms the booking, once for each checkout. In three steps, so that a charge never gets
+     * lost (D30): save the booking as pending, charge, then confirm it together with its payment. If anything goes wrong
+     * in between, a repeat or {@link UnfinishedPayments} finishes it.
      *
      * @param checkoutId the same in each attempt to pay for one checkout
      * @param fingerprint the one of the checkout that the rider saw
      */
-    @Transactional
     Booking pay(
             long riderId, UUID checkoutId, List<RideId> rides, String fingerprint, PaymentMethod method, Instant now) {
-        bookings.waitForOthers(riderId, checkoutId);
-        // Before anything else, because a repeat gets its booking even if the trip has left or changed since.
-        Optional<Booking> existing = bookings.findByCheckout(riderId, checkoutId);
-        if (existing.isPresent()) {
-            if (!existing.get().checkoutFingerprint().equals(fingerprint)) {
-                throw new RequestRefusedException(
-                        HttpStatus.CONFLICT,
-                        "CHECKOUT_ALREADY_USED",
-                        "You have already paid for this checkout, and that trip is booked. To book another one, search again");
-            }
-            return existing.get();
+        Optional<Booking> earlier = bookings.findByCheckout(riderId, checkoutId);
+        // A repeat gets its booking even if the trip has left or changed since.
+        if (earlier.isPresent() && earlier.get().status() == BookingStatus.CONFIRMED) {
+            return requireSame(earlier.get(), fingerprint);
         }
+        Checkout checkout;
+        try {
+            checkout = openUnchanged(rides, fingerprint, now);
+        } catch (RequestRefusedException refusal) {
+            // An earlier attempt may have charged the rider while the trip could still be sold.
+            Optional<Booking> finished = earlier.flatMap(booking -> finishForRider(booking, now));
+            if (finished.isPresent()) {
+                return requireSame(finished.get(), fingerprint);
+            }
+            throw refusal;
+        }
+        if (earlier.isPresent() && !earlier.get().checkoutFingerprint().equals(fingerprint)) {
+            finishForRider(earlier.get(), now); // Makes room for this one, unless it was charged.
+        }
+        Booking booking = requireSame(bookings.savePending(riderId, checkoutId, checkout, now), fingerprint);
+        return booking.status() == BookingStatus.CONFIRMED ? booking : chargeAndConfirm(booking, method, now);
+    }
 
+    /**
+     * Ends a payment that was interrupted: confirms the booking if the rider was charged, and otherwise deletes it.
+     *
+     * @return the confirmed booking, or empty if it was deleted
+     */
+    Optional<Booking> finish(Booking pending, Instant now) {
+        if (paymentProvider.close(pending.chargeKey())) {
+            return Optional.of(bookings.confirm(pending, now));
+        }
+        bookings.discard(pending);
+        // Still there if another request confirmed it meanwhile, such as a free trip, which is never charged.
+        return bookings.findById(pending.id());
+    }
+
+    private Checkout openUnchanged(List<RideId> rides, String fingerprint, Instant now) {
         Checkout checkout = open(rides, now);
         if (!checkout.fingerprint().equals(fingerprint)) {
             throw new RequestRefusedException(
@@ -98,48 +118,58 @@ class CheckoutService {
                     "CHECKOUT_CHANGED",
                     "This trip has changed since you opened it, so it wasn't booked. Check it again before you pay");
         }
-        Booking booking = bookings.save(riderId, checkoutId, checkout, now);
-        if (booking.total().cents() > 0) { // Otherwise there is nothing to charge.
-            String chargeKey = riderId + "-" + checkoutId;
-            bookings.savePayment(booking, chargeKey, now);
-            charge(chargeKey, booking.total(), method);
+        return checkout;
+    }
+
+    private Booking chargeAndConfirm(Booking pending, PaymentMethod method, Instant now) {
+        try {
+            ChargeResult result = pending.total().cents() == 0
+                    ? ChargeResult.APPROVED // Nothing to charge.
+                    : paymentProvider.charge(pending.chargeKey(), pending.total(), method);
+            if (result == ChargeResult.APPROVED) {
+                return bookings.confirm(pending, now);
+            }
+            // Not charged. But another request for the same checkout may have paid with another card at the same moment.
+            Optional<Booking> paid = finish(pending, now);
+            if (paid.isPresent()) {
+                return paid.get();
+            }
+            if (result == ChargeResult.CLOSED) {
+                throw new IllegalStateException("The charge was closed, so the next attempt needs a new one");
+            }
+        } catch (RuntimeException e) {
+            throw interrupted(pending, e);
+        }
+        throw new RequestRefusedException(
+                HttpStatus.PAYMENT_REQUIRED,
+                "PAYMENT_DECLINED",
+                "Your payment was declined, so nothing was booked. Try again, or pay in another way");
+    }
+
+    private Optional<Booking> finishForRider(Booking pending, Instant now) {
+        try {
+            return finish(pending, now);
+        } catch (RuntimeException e) {
+            throw interrupted(pending, e);
+        }
+    }
+
+    /** Nobody knows yet whether the rider was charged, so the message must not say that they weren't. */
+    private static RequestRefusedException interrupted(Booking pending, RuntimeException cause) {
+        log.error("The payment for booking {} was interrupted, and will be finished later", pending.id(), cause);
+        return new RequestRefusedException(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "PAYMENT_INTERRUPTED",
+                "We couldn't confirm your payment. Try again here: you won't be charged twice");
+    }
+
+    private static Booking requireSame(Booking booking, String fingerprint) {
+        if (!booking.checkoutFingerprint().equals(fingerprint)) {
+            throw new RequestRefusedException(
+                    HttpStatus.CONFLICT,
+                    "CHECKOUT_ALREADY_USED",
+                    "This checkout was already used to pay for a trip. To book another one, search again");
         }
         return booking;
-    }
-
-    /** Undoes the whole transaction if the charge is declined. */
-    private void charge(String key, Money amount, PaymentMethod method) {
-        UnsavedCharge unsaved = new UnsavedCharge(key, amount);
-        TransactionSynchronizationManager.registerSynchronization(unsaved);
-        if (!paymentProvider.charge(key, amount, method)) {
-            unsaved.declined = true;
-            throw new RequestRefusedException(
-                    HttpStatus.PAYMENT_REQUIRED,
-                    "PAYMENT_DECLINED",
-                    "Your payment was declined, so nothing was booked. Try again, or pay in another way");
-        }
-    }
-
-    /**
-     * Logs a charge that may have been made without its booking, so that a person can refund it: the commit failed, or
-     * the provider didn't say whether it charged. The log is then the only place that knows.
-     */
-    private static final class UnsavedCharge implements TransactionSynchronization {
-
-        private final String key;
-        private final Money amount;
-        private boolean declined;
-
-        UnsavedCharge(String key, Money amount) {
-            this.key = key;
-            this.amount = amount;
-        }
-
-        @Override
-        public void afterCompletion(int status) {
-            if (status != STATUS_COMMITTED && !declined) {
-                log.error("A rider may have been charged without a booking. Charge key: {}, amount: {}", key, amount);
-            }
-        }
     }
 }

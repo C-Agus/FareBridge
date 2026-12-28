@@ -4,10 +4,9 @@ import static com.farebridge.network.TransportMode.BUS;
 import static com.farebridge.payment.PaymentMethod.TEST_CARD_APPROVED;
 import static com.farebridge.payment.PaymentMethod.TEST_CARD_DECLINED;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
-import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -26,6 +25,7 @@ import com.farebridge.network.NewRoute;
 import com.farebridge.network.NewScheduledTrip;
 import com.farebridge.network.OperatorFare;
 import com.farebridge.payment.PaymentMethod;
+import com.farebridge.payment.ChargeResult;
 import com.farebridge.payment.PaymentProvider;
 import com.farebridge.planning.RideId;
 import com.farebridge.web.RequestRefusedException;
@@ -45,17 +45,12 @@ import java.util.stream.Stream;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.dao.DataAccessException;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** BKG-01, BKG-02 and BKG-04, at moments that the test chooses. */
-@ExtendWith(OutputCaptureExtension.class)
 class CheckoutServiceTest extends NetworkTest {
 
     private static final LocalDate MONDAY = LocalDate.of(2027, 1, 4);
@@ -65,10 +60,14 @@ class CheckoutServiceTest extends NetworkTest {
     private static final Instant BEFORE = DEPARTURE.minusSeconds(60);
     private static final Instant AFTER = DEPARTURE.plusSeconds(60);
 
-    private static final String UNSAVED_CHARGE = "A rider may have been charged without a booking";
-
     @Autowired
     CheckoutService checkouts;
+
+    @Autowired
+    BookingRepository bookings;
+
+    @Autowired
+    UnfinishedPayments unfinishedPayments;
 
     @Autowired
     CommissionRateRepository commissionRates;
@@ -131,19 +130,17 @@ class CheckoutServiceTest extends NetworkTest {
 
         assertThat(booking.status()).isEqualTo(BookingStatus.CONFIRMED);
         assertThat(booking.total()).isEqualTo(Money.usd(200));
-        verify(provider).charge(rider + "-" + checkoutId, Money.usd(200), TEST_CARD_APPROVED);
+        assertThat(chargedInCents()).isEqualTo(200);
         assertThat(rowsIn("payments")).isEqualTo(1);
-        assertThat(rowsIn("payments WHERE booking_id = " + booking.id() + " AND amount_cents = 200 AND currency = 'USD'"
-                        + " AND charge_key = '" + rider + "-" + checkoutId + "'"))
+        assertThat(rowsIn("payments WHERE booking_id = " + booking.id() + " AND amount_cents = 200 AND currency = 'USD'"))
                 .isEqualTo(1);
     }
 
     /** BKG-02, criterion 2. The same checkout can be tried again. */
     @Test
-    void aDeclinedChargeWritesNothingAndCanBeRetried(CapturedOutput log) {
+    void aDeclinedChargeWritesNothingAndCanBeRetried() {
         assertRefused("PAYMENT_DECLINED", () -> pay(TEST_CARD_DECLINED, BEFORE));
         assertNothingSaved();
-        assertThat(log).doesNotContain(UNSAVED_CHARGE);
 
         pay(TEST_CARD_APPROVED, BEFORE);
 
@@ -195,7 +192,7 @@ class CheckoutServiceTest extends NetworkTest {
         assertThat(rowsIn("payments")).isEqualTo(1);
     }
 
-    /** BKG-04, criterion 1, at the same moment: without waiting, several would find no booking and charge. */
+    /** BKG-04, criterion 1, at the same moment. All use the same key, so the provider charges once. */
     @Test
     void manyAtOnceChargeAndBookOnce() throws Exception {
         String fingerprint = checkouts.open(List.of(busRide), BEFORE).fingerprint();
@@ -217,61 +214,182 @@ class CheckoutServiceTest extends NetworkTest {
                 assertThat(answer.get()).isEqualTo(first);
             }
         }
-        verify(provider, times(1)).charge(any(), any(), any());
-        assertThat(rowsIn("bookings")).isEqualTo(1);
-        assertThat(rowsIn("payments")).isEqualTo(1);
+        assertBookedAndChargedOnce();
     }
 
-    /** BKG-02: the charge comes last, so a booking that can't be saved costs nothing. */
-    @Test
-    void aFailureToSaveChargesNothing() {
+    /** BKG-02: the charge must not get lost if saving fails after it. The rider tries again, or never comes back. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aChargeWhoseBookingFailedToSaveIsFinished(boolean riderTriesAgain) {
+        String fingerprint = checkouts.open(List.of(busRide), BEFORE).fingerprint();
         jdbc.sql("ALTER TABLE payments RENAME TO payments_away").update();
         try {
-            assertThatExceptionOfType(DataAccessException.class).isThrownBy(() -> pay(TEST_CARD_APPROVED, BEFORE));
+            assertRefused("PAYMENT_INTERRUPTED", () -> pay(TEST_CARD_APPROVED, BEFORE));
         } finally {
             jdbc.sql("ALTER TABLE payments_away RENAME TO payments").update();
         }
+        assertThat(rowsIn("bookings WHERE status = 'CONFIRMED'")).isZero();
+        assertThat(chargedInCents()).isEqualTo(200);
+        // Meanwhile the trip has left and costs something else. The rider paid in time, for what they saw.
+        jdbc.sql("UPDATE operator_fares SET amount_cents = 999").update();
 
-        assertNothingCharged();
+        if (riderTriesAgain) {
+            checkouts.pay(rider, checkoutId, List.of(busRide), fingerprint, TEST_CARD_APPROVED, AFTER);
+        } else {
+            unfinishedPayments.finishAll(BEFORE.plusSeconds(121));
+        }
+
+        assertBookedAndChargedOnce();
     }
 
-    /** BKG-04: if only the commit fails, the log says who was charged, and a repeat uses the same charge. */
+    /** BKG-02, criterion 3: an attempt that never got to the charge is not charged after the departure. */
     @Test
-    void aRepeatAfterAFailedCommitUsesTheSameCharge(CapturedOutput log) {
+    void anInterruptedAttemptIsNotChargedAfterTheDeparture() {
+        String fingerprint = checkouts.open(List.of(busRide), BEFORE).fingerprint();
+        doThrow(new IllegalStateException("No answer")).doCallRealMethod().when(provider).charge(any(), any(), any());
+        assertRefused("PAYMENT_INTERRUPTED", () -> pay(TEST_CARD_APPROVED, BEFORE));
+
+        assertRefused(
+                "TRIP_DEPARTED",
+                () -> checkouts.pay(rider, checkoutId, List.of(busRide), fingerprint, TEST_CARD_APPROVED, AFTER));
+
+        assertNothingSaved();
+        assertThat(chargedInCents()).isZero();
+    }
+
+    /** BKG-02: the answer got lost, but the rider was charged. */
+    @Test
+    void aChargeWithoutAnAnswerIsFinished() {
         doAnswer(charge -> {
-                    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                        @Override
-                        public void beforeCommit(boolean readOnly) {
-                            throw new IllegalStateException("The commit failed");
-                        }
-                    });
-                    return true;
+                    charge.callRealMethod();
+                    throw new IllegalStateException("No answer");
+                })
+                .when(provider)
+                .charge(any(), any(), any());
+        assertRefused("PAYMENT_INTERRUPTED", () -> pay(TEST_CARD_APPROVED, BEFORE));
+
+        unfinishedPayments.finishAll(BEFORE.plusSeconds(121));
+
+        assertBookedAndChargedOnce();
+    }
+
+    /** BKG-02: the job leaves alone what a request may still be busy with, and deletes what was never charged. */
+    @Test
+    void anAttemptThatNeverChargedIsDeletedAfterTwoMinutes() {
+        doThrow(new IllegalStateException("No answer")).when(provider).charge(any(), any(), any());
+        assertRefused("PAYMENT_INTERRUPTED", () -> pay(TEST_CARD_APPROVED, BEFORE));
+
+        unfinishedPayments.finishAll(BEFORE.plusSeconds(119));
+        assertThat(rowsIn("bookings WHERE status = 'PENDING'")).isEqualTo(1);
+
+        unfinishedPayments.finishAll(BEFORE.plusSeconds(121));
+        assertNothingSaved();
+    }
+
+    /** BKG-02: while the provider can't say whether the rider was charged, neither can we, also after the departure. */
+    @Test
+    void aRepeatDuringAnOutageDoesNotSayThatNothingWasCharged() {
+        String fingerprint = checkouts.open(List.of(busRide), BEFORE).fingerprint();
+        doThrow(new IllegalStateException("No answer")).when(provider).charge(any(), any(), any());
+        doThrow(new IllegalStateException("No answer")).when(provider).close(any());
+        assertRefused("PAYMENT_INTERRUPTED", () -> pay(TEST_CARD_APPROVED, BEFORE));
+
+        assertRefused(
+                "PAYMENT_INTERRUPTED",
+                () -> checkouts.pay(rider, checkoutId, List.of(busRide), fingerprint, TEST_CARD_APPROVED, AFTER));
+    }
+
+    /** BKG-02: a good card is not called declined because the attempt was given up at the same moment. */
+    @Test
+    void aClosedAttemptIsNotADeclineAndCanBeRetried() {
+        doAnswer(charge -> {
+                    provider.close(charge.getArgument(0));
+                    return charge.callRealMethod();
                 })
                 .doCallRealMethod()
                 .when(provider)
                 .charge(any(), any(), any());
-
-        assertThatIllegalStateException().isThrownBy(() -> pay(TEST_CARD_APPROVED, BEFORE));
-
-        assertNothingSaved();
-        assertThat(log).contains(UNSAVED_CHARGE + ". Charge key: " + rider + "-" + checkoutId + ", amount: Money[cents=200");
+        assertRefused("PAYMENT_INTERRUPTED", () -> pay(TEST_CARD_APPROVED, BEFORE));
+        assertThat(chargedInCents()).isZero();
 
         pay(TEST_CARD_APPROVED, BEFORE);
 
-        verify(provider, times(2)).charge(rider + "-" + checkoutId, Money.usd(200), TEST_CARD_APPROVED);
-        assertThat(rowsIn("bookings")).isEqualTo(1);
-        assertThat(rowsIn("payments")).isEqualTo(1);
+        assertBookedAndChargedOnce();
     }
 
-    /** BKG-02: such as a timeout, after which nobody knows whether the rider was charged. */
+    /** BKG-04: the job read a free booking as pending, but its own request confirmed it first. */
     @Test
-    void aProviderThatFailsBooksNothingAndIsLogged(CapturedOutput log) {
+    void finishingAConfirmedFreeTripKeepsIt() {
+        jdbc.sql("UPDATE operator_fares SET amount_cents = 0").update();
+        Booking pending = bookings.savePending(rider, checkoutId, checkouts.open(List.of(busRide), BEFORE), BEFORE);
+        bookings.confirm(pending, BEFORE);
+
+        assertThat(checkouts.finish(pending, BEFORE)).get().extracting(Booking::status).isEqualTo(BookingStatus.CONFIRMED);
+    }
+
+    /** BKG-02: one that can't be finished yet doesn't keep the others waiting. */
+    @Test
+    void theJobGoesOnAfterAFailure() {
         doThrow(new IllegalStateException("No answer")).when(provider).charge(any(), any(), any());
+        assertRefused("PAYMENT_INTERRUPTED", () -> pay(TEST_CARD_APPROVED, BEFORE));
+        rider = rider("kim@example.com");
+        assertRefused("PAYMENT_INTERRUPTED", () -> pay(TEST_CARD_APPROVED, BEFORE));
+        doThrow(new IllegalStateException("No answer")).doCallRealMethod().when(provider).close(any());
 
-        assertThatIllegalStateException().isThrownBy(() -> pay(TEST_CARD_APPROVED, BEFORE));
+        unfinishedPayments.finishAll(BEFORE.plusSeconds(121));
+        assertThat(rowsIn("bookings")).isEqualTo(1);
 
+        unfinishedPayments.finishAll(BEFORE.plusSeconds(181));
         assertNothingSaved();
-        assertThat(log).contains(UNSAVED_CHARGE);
+    }
+
+    /** BKG-04: declined in one request while another one pays. The rider was charged, so both get the booking. */
+    @Test
+    void aDeclineWhileAnotherRequestPaysReturnsTheBooking() {
+        doAnswer(declined -> {
+                    // Between the decline and its answer, the other request charges the same key.
+                    assertThat(provider.charge(declined.getArgument(0), Money.usd(200), TEST_CARD_APPROVED))
+                            .isEqualTo(ChargeResult.APPROVED);
+                    return ChargeResult.DECLINED;
+                })
+                .doCallRealMethod()
+                .when(provider)
+                .charge(any(), any(), eq(TEST_CARD_DECLINED));
+
+        assertThat(pay(TEST_CARD_DECLINED, BEFORE).status()).isEqualTo(BookingStatus.CONFIRMED);
+
+        assertBookedAndChargedOnce();
+    }
+
+    /** BKG-04: the rider looked again at a trip that had changed, and pays with the same checkout ID. */
+    @Test
+    void anInterruptedAttemptMakesRoomForTheChangedTrip() {
+        doThrow(new IllegalStateException("No answer")).doCallRealMethod().when(provider).charge(any(), any(), any());
+        assertRefused("PAYMENT_INTERRUPTED", () -> pay(TEST_CARD_APPROVED, BEFORE));
+        jdbc.sql("UPDATE operator_fares SET amount_cents = 250").update();
+
+        assertThat(pay(TEST_CARD_APPROVED, BEFORE).total()).isEqualTo(Money.usd(250));
+
+        assertThat(rowsIn("bookings")).isEqualTo(1);
+        assertThat(chargedInCents()).isEqualTo(250);
+    }
+
+    /** BKG-04: the same, but the first attempt did charge. The new price must not be charged on top. */
+    @Test
+    void aChargedAttemptIsNotReplacedByTheChangedTrip() {
+        doAnswer(charge -> {
+                    charge.callRealMethod();
+                    throw new IllegalStateException("No answer");
+                })
+                .doCallRealMethod()
+                .when(provider)
+                .charge(any(), any(), any());
+        assertRefused("PAYMENT_INTERRUPTED", () -> pay(TEST_CARD_APPROVED, BEFORE));
+        jdbc.sql("UPDATE operator_fares SET amount_cents = 250").update();
+
+        assertRefused("CHECKOUT_ALREADY_USED", () -> pay(TEST_CARD_APPROVED, BEFORE));
+
+        assertBookedAndChargedOnce();
     }
 
     /** SET-01: the rate on the day of booking, not on the day of travel. */
@@ -327,6 +445,18 @@ class CheckoutServiceTest extends NetworkTest {
     private Booking pay(PaymentMethod method, Instant now) {
         String fingerprint = checkouts.open(List.of(busRide), now).fingerprint();
         return checkouts.pay(rider, checkoutId, List.of(busRide), fingerprint, method, now);
+    }
+
+    /** What the provider has taken, whatever our own tables say. */
+    private long chargedInCents() {
+        return jdbc.sql("SELECT coalesce(sum(amount_cents), 0) FROM mock_provider_charges").query(Long.class).single();
+    }
+
+    private void assertBookedAndChargedOnce() {
+        assertThat(rowsIn("bookings")).isEqualTo(1);
+        assertThat(rowsIn("bookings WHERE status = 'CONFIRMED'")).isEqualTo(1);
+        assertThat(rowsIn("payments WHERE amount_cents = 200")).isEqualTo(1);
+        assertThat(chargedInCents()).isEqualTo(200);
     }
 
     private void assertNothingCharged() {

@@ -1,6 +1,9 @@
 package com.farebridge.booking;
 
-/** A booking is only saved once it is paid for. Cancelling comes with BKG-08. The database has the same list. */
+/** The database has the same list. Cancelling comes with BKG-08. */
 public enum BookingStatus {
+    /** The rider is being charged. Not sold yet, and deleted if the charge is declined. */
+    PENDING,
+    /** Paid for. */
     CONFIRMED
 }

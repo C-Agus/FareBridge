@@ -80,7 +80,7 @@ loads only with `farebridge.load-demo-network` on (D16).
 - A record that holds a password overrides `toString` without it: Spring logs request bodies when debugging (NFR-01).
 - The API never asks its own clock what "now" is: it runs in UTC, and times are local to a stop (D19, D21).
   The exceptions compare exact moments: the limits on sessions and guesses (D24), and at checkout, whether a trip has left
-  (BKG-01, BKG-02, D21). Tests let time pass by moving stored times back.
+  (BKG-01, BKG-02, D21), and the age of an interrupted payment (D30). Tests let time pass by moving stored times back.
 - Stored trip minutes start in the time zone of the route's first stop, and then count real minutes (NET-04). Only
   `TripStart` turns them into real times. Don't do it in SQL: PostgreSQL has another rule for the hour that clocks repeat (D22).
 - A time in JSON is local to its own stop and has its offset, such as `2027-01-04T09:05:00-05:00`. Compare moments, not
@@ -90,8 +90,10 @@ loads only with `farebridge.load-demo-network` on (D16).
   for something already sold. A client names a ride by its `RideId`, and `Itineraries` looks it up again: never accept a
   price or a time from a client.
 - A commission rate is in basis points, a whole number: 1000 is 10%. Only `CommissionRate.feeOn` calculates a fee (D29).
-- `CheckoutService.pay` charges once per checkout ID and saves the booking and its payment in one transaction (BKG-04, D30).
-  What must be saved with a booking, such as its ledger entries (NFR-04), belongs in there, before the charge. Never store or log anything about a card.
+- `CheckoutService.pay` saves the booking as `PENDING`, charges, and then confirms it with its payment (BKG-04, D30). A `PENDING`
+  booking isn't sold: every other query must skip it. What must be saved with a sale, such as its ledger entries (NFR-04), belongs in
+  `BookingRepository.confirm`. Never call `PaymentProvider` inside a transaction, and never say that nothing was charged unless
+  the provider said so. `UnfinishedPayments` finishes what was interrupted. Never store or log anything about a card.
 - Endpoint tests extend `ApiTest`, which sends real HTTP requests. `signedIn(role)` gives a `TestBrowser` with a session.
 
 ## Client conventions

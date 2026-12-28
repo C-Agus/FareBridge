@@ -225,7 +225,7 @@ class BookingRepositoryTest extends NetworkTest {
     @Test
     void thereIsNoBookingWithoutLegs() {
         assertThatIllegalArgumentException().isThrownBy(() -> new Booking(
-                1, "K7QF2MXT", BookingStatus.CONFIRMED, rider, UUID.randomUUID(), "", NOW, 1000, List.of()));
+                1, "K7QF2MXT", BookingStatus.CONFIRMED, rider, UUID.randomUUID(), "", UUID.randomUUID(), NOW, 1000, List.of()));
     }
 
     /** BKG-03: the database refuses these too. Each row changes one thing in a good leg. */
@@ -284,26 +284,19 @@ class BookingRepositoryTest extends NetworkTest {
         "currency = 'EUR', payments_currency_supported"
     })
     void rejectsBadPayments(String change, String rejectedBy) {
-        Booking booking = book(new RideId(trip(bus, List.of(stop("A"), stop("B")), 540, 550), MONDAY, 1, 2));
-        bookings.savePayment(booking, "charge-1", NOW);
+        book(new RideId(trip(bus, List.of(stop("A"), stop("B")), 540, 550), MONDAY, 1, 2));
 
         assertRejected("UPDATE payments SET " + change, rejectedBy);
     }
 
-    /** BKG-04: whatever the API does, a booking is paid for once, and a charge pays for one booking. */
+    /** BKG-04: whatever the API does, a booking is paid for once. */
     @Test
     void rejectsASecondPayment() {
-        long trip = trip(bus, List.of(stop("A"), stop("B")), 540, 550);
-        Booking first = book(new RideId(trip, MONDAY, 1, 2));
-        Booking second = book(new RideId(trip, MONDAY, 1, 2));
-        bookings.savePayment(first, "charge-1", NOW);
+        book(new RideId(trip(bus, List.of(stop("A"), stop("B")), 540, 550), MONDAY, 1, 2));
 
-        assertThatExceptionOfType(DataIntegrityViolationException.class)
-                .isThrownBy(() -> bookings.savePayment(first, "charge-2", NOW))
-                .withMessageContaining("\"payments_booking_key\"");
-        assertThatExceptionOfType(DataIntegrityViolationException.class)
-                .isThrownBy(() -> bookings.savePayment(second, "charge-1", NOW))
-                .withMessageContaining("\"payments_charge_key_key\"");
+        assertRejected(
+                "INSERT INTO payments (booking_id, amount_cents, currency, paid_at) VALUES (1, 200, 'USD', now())",
+                "payments_booking_key");
     }
 
     /** BKG-04: the database also refuses a second booking for one checkout, and a reference that is taken. */
@@ -317,6 +310,9 @@ class BookingRepositoryTest extends NetworkTest {
                 "UPDATE bookings SET checkout_id = (SELECT checkout_id FROM bookings WHERE id = 1)",
                 "bookings_checkout_key");
         assertRejected("UPDATE bookings SET reference = 'K7QF2MXT'", "bookings_reference_key");
+        assertRejected(
+                "UPDATE bookings SET charge_key = (SELECT charge_key FROM bookings WHERE id = 1)",
+                "bookings_charge_key_key");
     }
 
     private void assertRejected(String sql, String rejectedBy) {
@@ -331,7 +327,7 @@ class BookingRepositoryTest extends NetworkTest {
 
     private Booking save(Itinerary itinerary, Instant bookedAt) {
         Checkout checkout = Checkout.of(itinerary, commissionRates.findInForce(bookedAt));
-        return bookings.save(rider, UUID.randomUUID(), checkout, bookedAt);
+        return bookings.confirm(bookings.savePending(rider, UUID.randomUUID(), checkout, bookedAt), bookedAt);
     }
 
     private Itinerary itinerary(RideId... rides) {

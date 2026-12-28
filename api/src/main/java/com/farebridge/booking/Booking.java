@@ -11,6 +11,7 @@ import java.util.UUID;
  * @param reference what the rider shows when boarding
  * @param checkoutId the checkout that was paid for (BKG-04)
  * @param checkoutFingerprint what the rider saw there
+ * @param chargeKey names the charge at the payment provider
  * @param commissionBasisPoints the commission rate that was in force when it was booked (SET-01)
  * @param legs in travel order
  */
@@ -21,6 +22,7 @@ public record Booking(
         long riderId,
         UUID checkoutId,
         String checkoutFingerprint,
+        UUID chargeKey,
         Instant bookedAt,
         int commissionBasisPoints,
         List<BookedLeg> legs) {
