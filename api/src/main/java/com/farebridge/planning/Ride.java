@@ -10,9 +10,16 @@ import java.time.OffsetDateTime;
  * before.
  */
 record Ride(
+        RideId id,
         OperatorSummary operator,
         TransportMode mode,
         StopSummary from,
         StopSummary to,
         OffsetDateTime departure,
-        OffsetDateTime arrival) {}
+        OffsetDateTime arrival) {
+
+    /** Whether a rider can take this ride after the other one: from the stop where that ends, and not before it does. */
+    boolean canFollow(Ride previous) {
+        return from.id() == previous.to().id() && !departure.isBefore(previous.arrival());
+    }
+}

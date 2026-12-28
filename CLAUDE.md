@@ -23,6 +23,7 @@ Endpoints: `GET /api/stops`, `GET /api/itineraries`. Transfers come with PLN-04 
 Slice S2a is done (D23 to D26): accounts, sessions and roles in the API: `POST /api/accounts` and
 `POST`, `GET` and `DELETE /api/session`, the limits on guesses (`SignInLimiter`) and sessions (`Role`), the screens `/register`, `/sign-in` and `/account`,
 and HTTPS (`ALLOW_HTTP`).
+S2b is in progress (D27, D28): commission rates and bookings can be stored (SET-01, BKG-03), but no endpoint uses them yet.
 Each stop has its own time zone (D21, D22). The demo town has only one, so tests cover trips across zones.
 Slices are built in order: S0 → S1 → S2a → S2b → S2c → S3 → S4 → S5 (S2 was split in D9); MVP = S0 through S3. Build S2c right after S2b: until S2c lands, confirmed
 bookings have no ledger entries.
@@ -82,7 +83,12 @@ loads only with `farebridge.load-demo-network` on (D16).
 - Stored trip minutes start in the time zone of the route's first stop, and then count real minutes (NET-04). Only
   `TripStart` turns them into real times. Don't do it in SQL: PostgreSQL has another rule for the hour that clocks repeat (D22).
 - A time in JSON is local to its own stop and has its offset, such as `2027-01-04T09:05:00-05:00`. Compare moments, not
-  local times. There is no setting for a time zone: the one for the whole platform comes with SET-01 (S2b, D21).
+  local times. `PLATFORM_TIME_ZONE` only decides dates that belong to no stop, such as the day a commission rate starts
+  (SET-01, D21).
+- A booking keeps copies of fares, times and the commission rate (BKG-03, D28). Never read today's fare, timetable or rate
+  for something already sold. A client names a ride by its `RideId`, and `Itineraries` looks it up again: never accept a
+  price or a time from a client.
+- A commission rate is in basis points, a whole number: 1000 is 10%.
 - Endpoint tests extend `ApiTest`, which sends real HTTP requests. `signedIn(role)` gives a `TestBrowser` with a session.
 
 ## Client conventions

@@ -51,5 +51,8 @@ logging:
 farebridge:
   # Plain HTTP sends passwords and sessions unprotected. Only for local development: docker-compose.yml turns it on (NFR-13).
   allow-http: ${ALLOW_HTTP:false}
+  # Decides dates that belong to no stop, such as the day a commission rate starts (SET-01). Don't change it once there
+  # are settlements (D21).
+  platform-time-zone: ${PLATFORM_TIME_ZONE:America/New_York}
   # Loads the fictional demo town at startup, if the network is empty (NET-06). docker-compose.yml turns it on.
   load-demo-network: ${LOAD_DEMO_NETWORK:false}

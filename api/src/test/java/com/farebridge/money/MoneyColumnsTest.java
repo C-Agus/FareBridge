@@ -82,7 +82,7 @@ class MoneyColumnsTest {
             assertThat(query(connection, """
                             SELECT table_name || '.' || column_name FROM information_schema.columns
                             WHERE table_schema = 'public' AND column_name LIKE '%\\_cents'"""))
-                    .contains("operator_fares.amount_cents");
+                    .contains("operator_fares.amount_cents", "booking_legs.fare_cents");
             assertThat(query(connection, PROBLEMS)).isEmpty();
         }
     }

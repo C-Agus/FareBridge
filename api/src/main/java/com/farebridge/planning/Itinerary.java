@@ -6,9 +6,9 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 /** One way to get from origin to destination: its legs in travel order. For now there is always one (PLN-04). */
-record Itinerary(List<Leg> legs) {
+public record Itinerary(List<Leg> legs) {
 
-    Itinerary {
+    public Itinerary {
         legs = List.copyOf(legs);
         if (legs.isEmpty()) {
             throw new IllegalArgumentException("An itinerary needs at least one leg");
@@ -17,7 +17,7 @@ record Itinerary(List<Leg> legs) {
 
     /** The sum of the legs' fares (PLN-05). Calculated, never stored, so it can't disagree with them. */
     @JsonProperty("total")
-    Money total() {
+    public Money total() {
         return legs.stream().map(Leg::fare).reduce(Money::plus).orElseThrow();
     }
 
