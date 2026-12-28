@@ -46,9 +46,11 @@ public abstract class NetworkTest {
         jdbc.sql("""
                         TRUNCATE operators, operator_modes, stops, routes, route_stops, scheduled_trips, stop_times,
                             operator_fares, users, spring_session, spring_session_attributes,
-                            sign_in_attempts
+                            sign_in_attempts, bookings, booking_legs
                         RESTART IDENTITY""")
                 .update();
+        // The first rate comes with the database (V12), so it stays.
+        jdbc.sql("DELETE FROM commission_rates WHERE effective_from <> '2026-01-01'").update();
     }
 
     protected int rowsIn(String table) {

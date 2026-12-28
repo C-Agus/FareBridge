@@ -27,6 +27,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-farebridge}
       # On here, off everywhere else (NFR-13).
       ALLOW_HTTP: ${ALLOW_HTTP:-true}
+      PLATFORM_TIME_ZONE: ${PLATFORM_TIME_ZONE:-America/New_York}
       # On here, off everywhere else (NET-06). It only loads into an empty network.
       LOAD_DEMO_NETWORK: ${LOAD_DEMO_NETWORK:-true}
     ports:

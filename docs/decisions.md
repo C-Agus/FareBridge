@@ -603,3 +603,39 @@ how it is built:
   same domain, which may not be ours. **Cost:** once a browser has seen it, the host can't go back to plain HTTP for a year.
 - **`X-Forwarded-Proto` can be faked by whoever reaches the containers directly.** The API only believes it from a private
   network, and the web server always does. Someone who fakes it only gives up their own protection.
+
+## D27 — Riders need an account to book
+
+*2026-12-28.* **Decided** by the owner, which closes Q6 and confirms A7: anyone can search, but booking needs an account. A
+guest who chooses a trip is asked to sign in, and is then back at that trip (BKG-01). **Why:** My trips (BKG-06) and a refund (BKG-08)
+need to know whose booking it is, and the app can't send email, so a guest would have no way to get a lost ticket back.
+**Cost:** one more step before the first booking. Guest booking can still be added later, as a change request. No
+requirement changes.
+
+## D28 — What a booking keeps, and the commission rate
+
+*2026-12-28.* **Proposed**, for BKG-03 and SET-01, and reviewed in the same pull request. D15 and D21 decided what a booking
+has to record. This is how:
+
+- **A booking copies what can change later**: fares, times, time zones and the commission rate. Operators, trips and stops
+  are references. **Why:** a new fare or timetable must not change what was sold, while a renamed stop should show the name that
+  is on its sign today. **Cost:** an operator, trip or stop that was ever booked can't be deleted, which OPS-03 and OPS-04
+  will have to handle.
+- **Each time is stored as the exact moment, the clock at the stop and its time zone.** **Why:** the clock alone is ambiguous
+  when clocks go back, and the other two alone would show another time than the ticket if a country changed its time zone
+  rules. **Cost:** the clock could disagree with the moment. A `CHECK` only refuses a difference that no time zone has. A
+  stricter one would use PostgreSQL's time zone data, and a backup might then not load after an update of that data.
+- **The total isn't stored.** It is the sum of the legs' fares, as in the search (D19). The payment will record what was
+  charged (BKG-02).
+- **The commission rate is a whole number of hundredths of a percent**: 10% is 1000. **Why:** it is exact, and the fee can be
+  calculated in whole cents without any fraction. It also allows a rate such as 7.25%.
+- **The initial rate of 10% comes with the database, from 2026-01-01.** **Why:** it isn't demo data: no booking can be made
+  without a rate, and a missing one is an error, never 0%.
+- **The booking keeps its rate, although the date would find it again.** **Why:** the same reason as for the fare: a rate added
+  later with a past date must not change what operators are owed.
+- **The platform's time zone is the setting `PLATFORM_TIME_ZONE`**, with `America/New_York` as the default, which the owner
+  chose. An unknown zone stops the API from starting.
+- **The search names each ride**: the trip, the day it starts, and the positions on the route where the rider gets on and off.
+  Checkout will send this back, and the API looks up the times and fares again. **Why:** a price from the browser can't
+  be trusted. Positions and not stops, because a loop can pass a stop twice (D13). **Cost:** if a route changes between search and
+  checkout, the same positions can mean other stops, so checkout has to show the rider what it found (BKG-01).

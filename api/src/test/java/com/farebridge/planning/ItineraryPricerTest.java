@@ -100,6 +100,7 @@ class ItineraryPricerTest extends NetworkTest {
 
     private static Ride ride(long operatorId, LocalDateTime departure) {
         return new Ride(
+                new RideId(1, departure.toLocalDate(), 1, 2),
                 new OperatorSummary(operatorId, "Any"),
                 BUS,
                 new StopSummary(1, "From", null, ZoneId.of(EASTERN)),

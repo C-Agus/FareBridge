@@ -96,7 +96,7 @@ payment per itinerary (mock payment provider); ledger, revenue split, settlement
 | A4 | Revenue comes from a commission on each booking, initially 10% (Assignment 1 also listed ads, licensing and subscriptions; those are deferred) | SET-01 |
 | A5 | Riders pay in full at booking; full refund only before the first leg departs | BKG-02, BKG-08 |
 | A6 | Vehicles do not sell out (no seat capacity is modelled) | BKG-02 |
-| A7 | Riders must have an account to book; anyone can search | BKG-01, NFR-02 |
+| A7 | Riders must have an account to book; anyone can search (confirmed in D27, Q6) | BKG-01, NFR-02 |
 
 ### Constraints
 
@@ -122,7 +122,7 @@ payment per itinerary (mock payment provider); ledger, revenue split, settlement
 | Q3 | Should a rider get a partial refund for unused legs after the first leg departs? | BKG-08, SET-05 |
 | Q4 | *Answered in pass 5 (D17): no. An itinerary costs the sum of its operators' flat fares, one per leg, with no transfer discount.* Was: will operators want combined or transfer fares instead of a sum of flat fares? | PLN-05, NET-05 |
 | Q5 | How often should settlements run: weekly, or monthly? | SET-06 |
-| Q6 | Should guests be able to book without an account? | BKG-01 |
+| Q6 | *Answered on 2026-12-28 (D27): no. Anyone can search, but booking needs an account.* Was: should guests be able to book without an account? | BKG-01 |
 | Q7 | How long is a rider's trip history kept, and can a rider delete it? | BKG-06, NFR-15 |
 | Q8 | What should happen to booked riders when an operator cancels a scheduled trip? | OPS-04, BKG-08 |
 | Q9 | *Answered in pass 5 (D17): not in the MVP. Recorded as PLN-09 (Could, unscheduled).* Was: do riders need vehicle accessibility information (e.g. wheelchair access) when choosing a trip? | PLN-03, PLN-09 |
@@ -183,7 +183,8 @@ These track how requirements change over time. Pass 1 is the baseline.
 Pass 2 also retired constraint C3 and added goal G1. Neither is a backlog requirement, so they
 aren't counted above. The reasons are in [decisions.md](decisions.md): D9 for pass 2, D13 for pass 3,
 D14 for pass 4, D17 for pass 5, D18 for pass 6, D19 for pass 7, D21 for pass 8, D24 for pass 9. Pass 5 also
-closed open questions Q4 and Q9, and pass 8 added and closed Q10.
+closed open questions Q4 and Q9, and pass 8 added and closed Q10. Q6 was closed later without a new pass (D27),
+because the answer changed no requirement.
 
 Later passes should record how many requirements were added and changed. Falling velocity and low
 volatility are the signal that requirements are stable enough to design and build against.
