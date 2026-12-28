@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Start the whole stack with Docker and check it end to end (FND-01, NET-06, PLN-01, PLN-02, PLN-03).
+"""Start the whole stack with Docker and check it end to end (FND-01, NET-06, PLN-01, PLN-02, PLN-03, ACC-01,
+ACC-02, NFR-13).
 
 Usage:
     python tools/smoke_test.py
@@ -23,7 +24,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 WEB = "http://127.0.0.1:13000"
 # The empty value overrides a local .env, so that docker-compose.yml's own defaults are tested.
-ENV = {**os.environ, "WEB_PORT": "13000", "API_PORT": "18080", "DB_PORT": "15432", "LOAD_DEMO_NETWORK": ""}
+ENV = {**os.environ, "WEB_PORT": "13000", "API_PORT": "18080", "DB_PORT": "15432", "LOAD_DEMO_NETWORK": "",
+       "ALLOW_HTTP": ""}
 DEMO_OPERATORS = ["Lantern Van", "Pebble Shuttle", "Willowbend Bus"]
 
 
@@ -54,6 +56,85 @@ def get(path: str) -> tuple[int, str]:
         return e.code, e.read().decode()
     except OSError as e:
         return 0, str(e)
+
+
+class NoRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args) -> None:
+        return None
+
+
+class Browser:
+    """Sends requests as the web client does: with the cookies, and the XSRF-TOKEN cookie repeated in a header."""
+
+    def __init__(self, over_https: bool = False) -> None:
+        # What the proxy of a host adds. The stack itself has no certificate.
+        self.proxy_headers = {"X-Forwarded-Proto": "https"} if over_https else {}
+        self.cookies: dict[str, str] = {}
+        self.set_cookies: list[str] = []
+        self.headers: dict[str, str] = {}
+
+    def send(self, method: str, path: str, body: dict | None = None) -> tuple[int, str]:
+        """HTTP status and body. Keeps the headers of the reply."""
+        headers = {**self.proxy_headers, "Cookie": "; ".join(f"{k}={v}" for k, v in self.cookies.items()),
+                   "X-XSRF-TOKEN": self.cookies.get("XSRF-TOKEN", ""), "Content-Type": "application/json"}
+        request = urllib.request.Request(WEB + path, method=method, headers=headers,
+                                         data=None if body is None else json.dumps(body).encode())
+        try:
+            reply = urllib.request.build_opener(NoRedirects).open(request, timeout=10)
+        except urllib.error.HTTPError as e:
+            reply = e
+        with reply:
+            self.headers = dict(reply.headers)
+            self.set_cookies = reply.headers.get_all("Set-Cookie") or []
+            for cookie in self.set_cookies:
+                name, _, value = cookie.split(";")[0].partition("=")
+                self.cookies[name] = value
+            return reply.status, reply.read().decode()
+
+
+def check(what: str, ok: bool, answer: object) -> None:
+    if not ok:
+        raise AssertionError(f"{what}: got {answer}")
+    print(f"PASS  {what}", flush=True)
+
+
+ACCOUNT = {"name": "Sam", "email": "sam@example.com", "password": "three small boats"}
+CREDENTIALS = {"email": ACCOUNT["email"], "password": ACCOUNT["password"]}
+
+
+def check_accounts() -> None:
+    """Over plain HTTP, as on localhost."""
+    browser = Browser()
+    answer = browser.send("GET", "/api/session")  # As the web client does first. It brings the token.
+    check("ACC-02    a new visitor is a guest", answer[0] == 401, answer)
+    answer = browser.send("POST", "/api/accounts", ACCOUNT)
+    check("ACC-01.3  registering creates a rider", answer[0] == 201 and json.loads(answer[1])["role"] == "RIDER", answer)
+    answer = browser.send("DELETE", "/api/session")
+    check("ACC-02.3  signing out works", answer[0] == 204, answer)
+    answer = browser.send("POST", "/api/session", CREDENTIALS)
+    check("NFR-13.4  signing in works on localhost over plain HTTP", answer[0] == 200, answer)
+    answer = browser.send("GET", "/api/session")
+    check("ACC-02.1  the session is used for the next request", answer[0] == 200, answer)
+
+
+def check_https_only() -> None:
+    """With ALLOW_HTTP off, as everywhere except in local development."""
+    plain = Browser()
+    answer = plain.send("GET", "/account?a=1")
+    check("NFR-13.1  a page over plain HTTP is redirected to HTTPS",
+          answer[0] == 301 and plain.headers.get("Location") == "https://127.0.0.1/account?a=1", (answer, plain.headers))
+    answer = plain.send("POST", "/api/session", CREDENTIALS)
+    check("NFR-13.2  the API refuses plain HTTP", answer[0] == 403 and "HTTPS_REQUIRED" in answer[1], answer)
+
+    secure = Browser(over_https=True)
+    answer = secure.send("GET", "/account")
+    check("NFR-13    a page over HTTPS is served, and asks for HTTPS from now on",
+          answer[0] == 200 and secure.headers.get("Strict-Transport-Security") == "max-age=31536000", (answer, secure.headers))
+    secure.send("GET", "/api/session")
+    answer = secure.send("POST", "/api/session", CREDENTIALS)
+    check("NFR-13.3  signing in over HTTPS gives cookies that only HTTPS gets",
+          answer[0] == 200 and any(c.startswith("SESSION=") for c in secure.set_cookies)
+          and all("; Secure" in c for c in secure.set_cookies), (answer, secure.set_cookies))
 
 
 def is_up(answer: tuple[int, str]) -> bool:
@@ -140,6 +221,7 @@ def main() -> int:
         expect("PLN-02    the demo stops are suggested, with their time zones", "/api/stops?name=li", suggests_library_and_clinic, 10)
         search = f"/api/itineraries?from={stop_id('Home')}&to={stop_id('Campus')}&date=2027-01-04&time=09:00"
         expect("PLN-03    a search from Home to Campus finds the buses", search, finds_the_buses_to_campus, 10)
+        check_accounts()
         compose("stop", "api")
         expect("FND-01.3  with the API stopped, health answers 502", "/api/health", lambda a: a[0] == 502, 30)
         expect("FND-01.3  with the API stopped, the home page still loads", "/", is_home_page, 10)
@@ -147,6 +229,10 @@ def main() -> int:
         expect("FND-01.3  the web client also starts while the API is stopped", "/", is_home_page, 30)
         compose("start", "api")
         expect("FND-01    the web client finds the API again", "/api/health", is_up, 120)
+        ENV["ALLOW_HTTP"] = "false"
+        compose("up", "--detach")
+        expect("NFR-13    the API starts with plain HTTP off", "/api/health", lambda a: "HTTPS_REQUIRED" in a[1], 120)
+        check_https_only()
     except (AssertionError, subprocess.CalledProcessError) as e:
         print(f"FAIL  {e}", file=sys.stderr)
         compose("ps", "--all", check=False)

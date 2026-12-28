@@ -26,9 +26,12 @@ public final class TestBrowser {
     public final Map<String, String> cookies = new TreeMap<>();
 
     private final String origin;
+    private final String[] headersOfProxy;
 
-    TestBrowser(String origin) {
+    /** @param headersOfProxy what the proxy of the host adds to each request: name, value, name, value */
+    TestBrowser(String origin, String... headersOfProxy) {
         this.origin = origin;
+        this.headersOfProxy = headersOfProxy;
     }
 
     public HttpResponse<String> get(String path) {
@@ -75,6 +78,9 @@ public final class TestBrowser {
             request.header("Cookie", cookies.entrySet().stream()
                     .map(cookie -> cookie.getKey() + "=" + cookie.getValue())
                     .collect(Collectors.joining("; ")));
+        }
+        if (headersOfProxy.length > 0) {
+            request.headers(headersOfProxy);
         }
         if (headers.length > 0) {
             request.headers(headers);

@@ -1,0 +1,37 @@
+# HTTPS ends at the proxy of the host, which says in X-Forwarded-Proto how the browser sent the request. Plain HTTP is
+# only allowed with ALLOW_HTTP=true, for local development (NFR-13).
+map "${ALLOW_HTTP} $http_x_forwarded_proto" $needs_https {
+    default 1;
+    "~^true " 0;
+    "~^\S* https$" 0;
+}
+
+# Tells the browser to use only HTTPS for this host for a year, as the API does. An empty header isn't sent.
+map $http_x_forwarded_proto $hsts {
+    default "";
+    https "max-age=31536000";
+}
+
+server {
+    listen 80;
+    root /usr/share/nginx/html;
+
+    # Docker's internal DNS. Together with the variable below, it makes nginx look the API up on
+    # each request. With a fixed name, nginx would refuse to start while the API is down.
+    resolver 127.0.0.11 ipv6=off valid=5s;
+
+    # The API refuses plain HTTP itself.
+    location /api/ {
+        set $api http://api:8080;
+        proxy_pass $api;
+        proxy_connect_timeout 3s;
+    }
+
+    location / {
+        if ($needs_https) {
+            return 301 https://$host$request_uri;
+        }
+        add_header Strict-Transport-Security $hsts;
+        try_files $uri /index.html;
+    }
+}

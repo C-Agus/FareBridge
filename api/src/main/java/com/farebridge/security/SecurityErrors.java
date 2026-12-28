@@ -45,7 +45,7 @@ class SecurityErrors implements AuthenticationEntryPoint, AccessDeniedHandler {
                 : new ApiError("FORBIDDEN", "Your account can't do this"));
     }
 
-    private void write(HttpServletResponse response, HttpStatus status, ApiError error) throws IOException {
+    void write(HttpServletResponse response, HttpStatus status, ApiError error) throws IOException {
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         json.writeValue(response.getOutputStream(), error);
